@@ -321,7 +321,6 @@
       const data = await api('admin_services');
       services = data.services || [];
       if ($('#service-table')) renderServices();
-      if ($('#category-admin-list')) renderCategories();
     } catch (error) { toast(error.message, 'error'); }
   }
 
@@ -337,38 +336,44 @@
     try {
       const data = await api('admin_categories');
       categories = data.categories || [];
-      if ($('#category-admin-list')) renderCategories();
     } catch (error) { toast(error.message, 'error'); }
   }
 
-  function renderCategories() {
-    const list = $('#category-admin-list');
-    list.innerHTML = categories.map(category => {
-      const count = services.filter(service => service.category === category).length;
-      const cannotDelete = count > 0 || categories.length <= 1;
-      const deleteTitle = count ? 'Move or delete its services first' : 'At least one category is required';
-      return `<article class="category-admin-item"><div><strong>${escapeHtml(category)}</strong><small>${count} service${count === 1 ? '' : 's'}</small></div><div><button class="edit-category" data-name="${escapeHtml(category)}">Edit</button><button class="delete-category" data-name="${escapeHtml(category)}" ${cannotDelete ? `disabled title="${deleteTitle}"` : ''}>Delete</button></div></article>`;
-    }).join('');
-    document.querySelectorAll('.edit-category').forEach(button => button.onclick = () => openCategory(button.dataset.name));
-    document.querySelectorAll('.delete-category:not(:disabled)').forEach(button => button.onclick = () => removeCategory(button.dataset.name));
+  function renderCategoryEditor(name = '') {
+    const form = $('#category-form');
+    const select = $('#category-existing');
+    select.innerHTML = '<option value="">Create new category</option>' + categories.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+    select.value = name;
+    form.elements.name.value = name;
+    $('#category-dialog-title').textContent = name ? 'Edit category' : 'Add category';
+    $('#category-service-options').innerHTML = services.length ? services.map(service => {
+      const belongsHere = name !== '' && service.category === name;
+      const detail = belongsHere ? 'Already in this category' : `Currently: ${service.category}`;
+      return `<label class="category-service-choice ${belongsHere ? 'current' : ''}"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${belongsHere ? 'checked disabled' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(detail)}</small></span></label>`;
+    }).join('') : '<p class="category-empty-services">No services have been created yet.</p>';
+    const count = services.filter(service => service.category === name).length;
+    const deleteButton = $('#category-delete-button');
+    deleteButton.hidden = name === '';
+    deleteButton.disabled = count > 0 || categories.length <= 1;
+    deleteButton.title = count > 0 ? 'Move the services to another category first' : (categories.length <= 1 ? 'At least one category is required' : '');
+    deleteButton.textContent = count > 0 ? `Delete category (${count} services)` : 'Delete category';
   }
 
   function openCategory(name = '') {
     const form = $('#category-form');
     form.reset();
-    form.elements.oldName.value = name;
-    form.elements.name.value = name;
-    $('#category-dialog-title').textContent = name ? 'Edit category' : 'Add category';
+    renderCategoryEditor(name);
     $('#category-error').textContent = '';
     $('#category-dialog').showModal();
-    form.elements.name.focus();
+    if (!name) form.elements.name.focus();
   }
 
   async function saveCategory(event) {
     event.preventDefault();
     const form = event.target;
+    const serviceIds = [...form.querySelectorAll('input[name="serviceIds"]:checked:not(:disabled)')].map(input => input.value);
     try {
-      await api('save_category', { method: 'POST', body: JSON.stringify({ action: 'save_category', oldName: form.elements.oldName.value, name: form.elements.name.value.trim() }) });
+      await api('save_category', { method: 'POST', body: JSON.stringify({ action: 'save_category', oldName: form.elements.oldName.value, name: form.elements.name.value.trim(), serviceIds }) });
       $('#category-dialog').close();
       toast('Category saved');
       await loadCategories();
@@ -380,6 +385,7 @@
     if (!await confirmAction('Delete category?', `Delete “${name}”?`)) return;
     try {
       await api('delete_category', { method: 'POST', body: JSON.stringify({ action: 'delete_category', name }) });
+      $('#category-dialog').close();
       toast('Category deleted');
       await loadCategories();
       await loadServices();
@@ -503,6 +509,8 @@
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
+  if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
+  if ($('#category-delete-button')) $('#category-delete-button').onclick = () => removeCategory($('#category-existing').value);
   document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
   $('#booking-form')?.addEventListener('submit', saveBooking);
   $('#service-form')?.addEventListener('submit', saveService);

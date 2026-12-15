@@ -109,9 +109,11 @@ if ($action === 'admin_services') respond(['services' => readJson(SERVICES_FILE)
 if ($action === 'admin_categories') respond(['categories' => getCategories()]);
 if ($action === 'save_category' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $oldName = clean((string)($body['oldName'] ?? ''),80); $name = clean((string)($body['name'] ?? ''),80); if ($name === '') respond(['message'=>'Category name is required.'],422); $categories = getCategories();
+    $serviceIds = is_array($body['serviceIds'] ?? null) ? array_values(array_unique(array_map('strval', $body['serviceIds']))) : []; $catalog = readJson(SERVICES_FILE); $validIds = array_map(fn($service) => (string)($service['id'] ?? ''), $catalog); foreach ($serviceIds as $serviceId) if (!in_array($serviceId, $validIds, true)) respond(['message'=>'One or more selected services are invalid.'],422);
     foreach ($categories as $category) if (mb_strtolower($category) === mb_strtolower($name) && $category !== $oldName) respond(['message'=>'This category already exists.'],409);
     if ($oldName === '') { $categories[] = $name; }
-    else { $index = array_search($oldName, $categories, true); if ($index === false) respond(['message'=>'Category not found.'],404); if ($oldName !== $name) { $ok = mutateJson(SERVICES_FILE, function($items) use ($oldName, $name) { foreach ($items as &$item) if (($item['category'] ?? '') === $oldName) $item['category'] = $name; return $items; }); if (!$ok) respond(['message'=>'Unable to update services in this category.'],500); } $categories[$index] = $name; }
+    else { $index = array_search($oldName, $categories, true); if ($index === false) respond(['message'=>'Category not found.'],404); $categories[$index] = $name; }
+    if ($oldName !== $name || $serviceIds) { $ok = mutateJson(SERVICES_FILE, function($items) use ($oldName, $name, $serviceIds) { foreach ($items as &$item) { if ($oldName !== '' && ($item['category'] ?? '') === $oldName) $item['category'] = $name; if (in_array((string)($item['id'] ?? ''), $serviceIds, true)) $item['category'] = $name; } return $items; }); if (!$ok) respond(['message'=>'Unable to update services in this category.'],500); }
     if (!writeJson(CATEGORIES_FILE, array_values(array_unique($categories)))) respond(['message'=>'Unable to save category.'],500); respond(['success'=>true,'categories'=>array_values(array_unique($categories))]);
 }
 if ($action === 'delete_category' && $_SERVER['REQUEST_METHOD'] === 'POST') {
