@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+  <title>Settings — Royal Nails Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=51"><link rel="stylesheet" href="assets/css/admin.css?v=51">
+</head>
+<body data-admin-page="settings">
+  <section class="login-screen" id="login-screen"><form class="login-card" id="login-form"><img class="admin-logo" src="assets/images/nail-studio-logo.png" alt="Nail Studio"><p>Royal Nails &amp; Spa</p><h1>Staff access</h1><label>Password<input name="password" type="password" autocomplete="current-password" required autofocus></label><div class="error" id="login-error"></div><button type="submit">Sign in</button><a href="index.html">← Back to website</a></form></section>
+  <div class="admin-shell" id="admin-shell">
+    <aside><a class="admin-brand" href="index.html"><img src="assets/images/nail-studio-logo.png" alt=""><b>Nail Studio<small>Administration</small></b></a><button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-menu-panel"><span></span><span></span><span></span></button><div class="admin-menu-panel" id="admin-menu-panel"><nav aria-label="Admin navigation"><a class="nav-item" href="admin.html">Calendar</a><a class="nav-item" href="admin-services.html">Services</a><a class="nav-item active" href="admin-settings.html" aria-current="page">Settings</a></nav><button id="logout" class="logout" type="button">Sign out</button></div></aside>
+    <main><header><div><p class="eyebrow">Salon configuration</p><h1>Settings</h1></div><div class="today" id="today-label"></div></header>
+      <form class="settings-form" id="settings-form">
+        <section class="settings-card"><h2>Contact information</h2><p>This information appears on the booking and Contact pages.</p><label>Business name<input name="businessName" required maxlength="100"></label><label>Phone<input name="phone" type="tel" required maxlength="30"></label><label>Address<textarea name="address" rows="3" required maxlength="200"></textarea></label></section>
+        <section class="settings-card"><h2>Business hours</h2><p>Closed days cannot be selected. Open and close times control the available 30-minute booking slots.</p><div class="hours-list" id="hours-list"></div></section>
+        <div class="error" id="settings-error"></div><button class="primary settings-save" type="submit">Save settings</button>
+      </form>
+    </main>
+  </div>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=51" defer></script><script src="assets/js/admin.js?v=51" defer></script>
+</body>
+</html>

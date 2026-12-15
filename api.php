@@ -24,6 +24,7 @@ const SERVICES_FILE = DATA_DIR . '/services.json';
 const BOOKINGS_FILE = DATA_DIR . '/bookings.json';
 const LOGIN_ATTEMPTS_FILE = DATA_DIR . '/login_attempts.json';
 const BOOKING_RATE_FILE = DATA_DIR . '/booking_rate.json';
+const SETTINGS_FILE = DATA_DIR . '/settings.json';
 
 function respond(array $data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function input(): array { $raw = file_get_contents('php://input'); $data = json_decode($raw ?: '{}', true); return is_array($data) ? $data : []; }
@@ -37,6 +38,9 @@ function loginAttemptKey(): string { return hash('sha256', (string)($_SERVER['RE
 function loginRetryAfter(array $config): int { $entry = readJson(LOGIN_ATTEMPTS_FILE)[loginAttemptKey()] ?? []; return max(0, (int)($entry['blockedUntil'] ?? 0) - time()); }
 function recordLoginFailure(array $config): void { $now = time(); $key = loginAttemptKey(); $max = max(3, (int)($config['login_max_attempts'] ?? 5)); $lock = max(60, (int)($config['login_lockout_seconds'] ?? 900)); mutateJson(LOGIN_ATTEMPTS_FILE, function($items) use ($now, $key, $max, $lock) { foreach ($items as $id => $entry) if ($now - (int)($entry['lastAt'] ?? 0) > 86400) unset($items[$id]); $entry = $items[$key] ?? ['attempts' => 0, 'firstAt' => $now]; if ($now - (int)($entry['firstAt'] ?? $now) > $lock) $entry = ['attempts' => 0, 'firstAt' => $now]; $entry['attempts'] = (int)($entry['attempts'] ?? 0) + 1; $entry['lastAt'] = $now; if ($entry['attempts'] >= $max) $entry['blockedUntil'] = $now + $lock; $items[$key] = $entry; return $items; }); }
 function clearLoginFailures(): void { $key = loginAttemptKey(); mutateJson(LOGIN_ATTEMPTS_FILE, function($items) use ($key) { unset($items[$key]); return $items; }); }
+function defaultSettings(): array { return ['businessName'=>'Royal Nails & Spa','phone'=>'(401) 383-2387','address'=>'1450 Atwood Avenue, Suite 9, Johnston, RI 02919','hours'=>['0'=>['open'=>false,'start'=>'10:00','end'=>'19:00'],'1'=>['open'=>true,'start'=>'10:00','end'=>'19:00'],'2'=>['open'=>true,'start'=>'10:00','end'=>'19:00'],'3'=>['open'=>true,'start'=>'10:00','end'=>'19:00'],'4'=>['open'=>true,'start'=>'10:00','end'=>'19:00'],'5'=>['open'=>true,'start'=>'10:00','end'=>'19:00'],'6'=>['open'=>true,'start'=>'10:00','end'=>'18:00']]]; }
+function getSettings(): array { $stored = readJson(SETTINGS_FILE); $defaults = defaultSettings(); $settings = array_merge($defaults, $stored); $settings['hours'] = array_replace($defaults['hours'], is_array($stored['hours'] ?? null) ? $stored['hours'] : []); return $settings; }
+function validTimeValue(string $time): bool { return preg_match('/^(?:[01]\d|2[0-3]):(?:00|30)$/', $time) === 1; }
 function bookingRetryAfter(array $config): int { $now = time(); $window = max(60, (int)($config['booking_rate_window'] ?? 600)); $max = max(1, (int)($config['booking_max_submissions'] ?? 5)); $timestamps = readJson(BOOKING_RATE_FILE)[loginAttemptKey()] ?? []; if (!is_array($timestamps)) return 0; $recent = array_values(array_filter($timestamps, fn($at) => $now - (int)$at < $window)); return count($recent) >= $max ? max(1, (int)$recent[0] + $window - $now) : 0; }
 function recordBookingSubmission(array $config): void { $now = time(); $window = max(60, (int)($config['booking_rate_window'] ?? 600)); $key = loginAttemptKey(); mutateJson(BOOKING_RATE_FILE, function($items) use ($now, $window, $key) { foreach ($items as $id => $timestamps) { if (!is_array($timestamps)) { unset($items[$id]); continue; } $items[$id] = array_values(array_filter($timestamps, fn($at) => $now - (int)$at < $window)); if (!$items[$id]) unset($items[$id]); } $items[$key] = $items[$key] ?? []; $items[$key][] = $now; return $items; }); }
 function validDate(string $date): bool { $d = DateTime::createFromFormat('Y-m-d', $date); return $d && $d->format('Y-m-d') === $date; }
@@ -56,13 +60,14 @@ $body = $_SERVER['REQUEST_METHOD'] === 'POST' ? input() : [];
 $action = $_GET['action'] ?? $body['action'] ?? '';
 
 if ($action === 'services') { $services = array_values(array_filter(readJson(SERVICES_FILE), fn($s) => ($s['active'] ?? true) === true)); respond(['services' => $services]); }
+if ($action === 'settings') respond(['settings' => getSettings()]);
 
 if ($action === 'availability') {
     $date = clean($_GET['date'] ?? '', 10); if (!validDate($date)) respond(['message' => 'Invalid date'], 422);
-    $day = (int)(new DateTime($date))->format('w'); if ($day === 0) respond(['times' => []]);
-    $close = $day === 6 ? 18 : 19;
+    $day = (int)(new DateTime($date))->format('w'); $hours = getSettings()['hours'][(string)$day] ?? null; if (!$hours || empty($hours['open'])) respond(['times' => []]);
+    $start = (string)($hours['start'] ?? '10:00'); $end = (string)($hours['end'] ?? '19:00'); if (!validTimeValue($start) || !validTimeValue($end) || $start >= $end) respond(['times' => []]);
     $times = []; $cutoff = (new DateTime())->modify('+1 hour');
-    for ($h = 10; $h < $close; $h++) for ($m = 0; $m < 60; $m += 30) { $time = sprintf('%02d:%02d', $h, $m); $slot = new DateTime("$date $time"); if ($slot > $cutoff) $times[] = $time; }
+    for ($slot = new DateTime("$date $start"), $closing = new DateTime("$date $end"); $slot < $closing; $slot->modify('+30 minutes')) { if ($slot > $cutoff) $times[] = $slot->format('H:i'); }
     respond(['times' => $times]);
 }
 
@@ -71,8 +76,8 @@ if ($action === 'create_booking' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = clean($body['name'] ?? '', 80); $phone = clean($body['phone'] ?? '', 30); $email = clean($body['email'] ?? '', 120); $note = clean($body['note'] ?? '', 500); $date = clean($body['date'] ?? '', 10); $time = clean($body['time'] ?? '', 5); $ids = is_array($body['serviceIds'] ?? null) ? $body['serviceIds'] : [];
     if (mb_strlen($name) < 2 || strlen(preg_replace('/\D/', '', $phone)) < 7 || !validDate($date) || !preg_match('/^\d{2}:\d{2}$/', $time) || !$ids) respond(['message' => 'Please complete all required booking details.'], 422);
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) respond(['message' => 'Please enter a valid email.'], 422);
-    $slot = new DateTime("$date $time"); $day = (int)$slot->format('w'); $hour = (int)$slot->format('G'); $minute = (int)$slot->format('i'); $lastDate = (new DateTime('today'))->modify('+90 days');
-    if ($slot <= (new DateTime())->modify('+1 hour') || $slot > $lastDate->setTime(23, 59) || $day === 0 || $hour < 10 || $hour >= ($day === 6 ? 18 : 19) || !in_array($minute, [0, 30], true)) respond(['message' => 'That date or time is not available.'], 422);
+    $slot = new DateTime("$date $time"); $day = (int)$slot->format('w'); $minute = (int)$slot->format('i'); $lastDate = (new DateTime('today'))->modify('+90 days'); $hours = getSettings()['hours'][(string)$day] ?? null; $start = (string)($hours['start'] ?? ''); $end = (string)($hours['end'] ?? '');
+    if ($slot <= (new DateTime())->modify('+1 hour') || $slot > $lastDate->setTime(23, 59) || !$hours || empty($hours['open']) || !validTimeValue($start) || !validTimeValue($end) || $time < $start || $time >= $end || !in_array($minute, [0, 30], true)) respond(['message' => 'That date or time is not available.'], 422);
     $selected = array_values(array_filter(readJson(SERVICES_FILE), fn($s) => in_array((string)$s['id'], array_map('strval', $ids), true) && ($s['active'] ?? true)));
     if (!$selected) respond(['message' => 'The selected services are no longer available.'], 422);
     $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6)); $contactForPrice = count(array_filter($selected, 'hasPriceRange')) > 0; $total = $contactForPrice ? null : array_sum(array_map(fn($s) => (float)$s['price'], $selected));
@@ -99,6 +104,13 @@ requireAdmin();
 if ($action === 'verify') respond(['success' => true]);
 if ($action === 'bookings') { $date = clean($_GET['date'] ?? '', 10); $month = clean($_GET['month'] ?? '', 7); $from = clean($_GET['from'] ?? '', 10); $to = clean($_GET['to'] ?? '', 10); $items = readJson(BOOKINGS_FILE); if (validDate($from) && validDate($to) && $from <= $to) $items = array_values(array_filter($items, fn($b) => ($b['date'] ?? '') >= $from && ($b['date'] ?? '') <= $to)); elseif (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) $items = array_values(array_filter($items, fn($b) => strpos((string)($b['date'] ?? ''), $month . '-') === 0)); else $items = array_values(array_filter($items, fn($b) => ($b['date'] ?? '') === $date)); respond(['bookings' => $items]); }
 if ($action === 'admin_services') respond(['services' => readJson(SERVICES_FILE)]);
+if ($action === 'admin_settings') respond(['settings' => getSettings()]);
+if ($action === 'save_settings' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $businessName = clean((string)($body['businessName'] ?? ''), 100); $phone = clean((string)($body['phone'] ?? ''), 30); $address = clean((string)($body['address'] ?? ''), 200); $inputHours = is_array($body['hours'] ?? null) ? $body['hours'] : [];
+    if ($businessName === '' || strlen(preg_replace('/\D/', '', $phone)) < 7 || $address === '') respond(['message'=>'Please complete the contact information.'],422);
+    $hours = []; for ($day = 0; $day <= 6; $day++) { $entry = is_array($inputHours[(string)$day] ?? null) ? $inputHours[(string)$day] : []; $open = (bool)($entry['open'] ?? false); $start = clean((string)($entry['start'] ?? '10:00'),5); $end = clean((string)($entry['end'] ?? '19:00'),5); if (!validTimeValue($start) || !validTimeValue($end) || ($open && $start >= $end)) respond(['message'=>'Each open day needs valid opening and closing times.'],422); $hours[(string)$day] = ['open'=>$open,'start'=>$start,'end'=>$end]; }
+    $settings = ['businessName'=>$businessName,'phone'=>$phone,'address'=>$address,'hours'=>$hours]; if (!writeJson(SETTINGS_FILE, $settings)) respond(['message'=>'Unable to save settings.'],500); respond(['success'=>true,'settings'=>$settings]);
+}
 if ($action === 'update_booking' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id = clean($body['id'] ?? '', 40); $status = clean($body['status'] ?? '', 20); if (!in_array($status, ['pending','confirmed','completed','cancelled'], true)) respond(['message'=>'Invalid status'],422); $ok = mutateJson(BOOKINGS_FILE, function($items) use ($id, $status) { foreach ($items as &$item) if (($item['id'] ?? '') === $id) $item['status'] = $status; return $items; }, true); if (!$ok) respond(['message'=>'Unable to update appointment.'],500); respond(['success'=>true]); }
 if ($action === 'update_booking_details' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = clean((string)($body['id'] ?? ''), 40); $name = clean((string)($body['name'] ?? ''), 80); $phone = clean((string)($body['phone'] ?? ''), 30); $email = clean((string)($body['email'] ?? ''), 120); $date = clean((string)($body['date'] ?? ''), 10); $time = clean((string)($body['time'] ?? ''), 5); $note = clean((string)($body['note'] ?? ''), 500); $rawTotal = $body['finalTotal'] ?? null;

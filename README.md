@@ -22,7 +22,7 @@ Mở `http://localhost:8080`. Trang quản trị: `http://localhost:8080/admin.h
 5. Đảm bảo thư mục `data` có quyền ghi (`755`; một số host có thể cần `775`). Không đặt `777` nếu không bắt buộc.
 6. Bật SSL/HTTPS và thử tạo một booking thật.
 
-Khi deploy bằng `.cpanel.yml` của dự án này, vị trí đúng là `/home/nailstud/public_html/config.php`, cùng cấp với `api.php`. Không đặt file ở `public_html/api/config.php`. Các lần deploy sau không ghi đè `config.php`, `data/bookings.json` hoặc `data/services.json` đang dùng trên server.
+Khi deploy bằng `.cpanel.yml` của dự án này, vị trí đúng là `/home/nailstud/public_html/config.php`, cùng cấp với `api.php`. Không đặt file ở `public_html/api/config.php`. Các lần deploy sau không ghi đè `config.php`, `data/bookings.json`, `data/services.json` hoặc `data/settings.json` đang dùng trên server.
 
 `config.php` không được commit lên Git. `.htaccess` ở thư mục gốc và `data/.htaccess` chặn truy cập trực tiếp vào cấu hình, JSON và file backup.
 
@@ -58,11 +58,11 @@ Visual system sử dụng glassmorphism theo hướng tối giản: một app sh
 
 Mỗi khung 30 phút có thể nhận nhiều booking. Booking mới được lưu nguyên tử vào `data/bookings.json`, file `data/bookings.backup.json` giữ phiên bản gần nhất trước mỗi thay đổi, và thông báo được gửi qua Telegram.
 
-Admin được tách thành hai trang: `admin.html` xem và xử lý lịch theo ngày/tuần/tháng hoặc khoảng ngày tùy chọn; `admin-services.html` quản lý dịch vụ. Mỗi card lịch có trạng thái cùng nút sửa và xóa.
+Admin gồm `admin.html` để xem và xử lý lịch, `admin-services.html` để quản lý dịch vụ, và `admin-settings.html` để cập nhật thông tin liên hệ cùng giờ mở cửa từng ngày. Website khách và API đặt lịch đọc trực tiếp `data/settings.json`, nên ngày đóng cửa và khung giờ đặt lịch thay đổi ngay sau khi lưu.
 
 ## Lưu ý vận hành
 
 - Giá có dấu `+` là giá ước tính; tiệm xác nhận giá cuối cùng.
-- Sunday tự động đóng; Mon–Fri 10AM–7PM, Saturday 10AM–6PM.
+- Giờ mở cửa và ngày nghỉ được cấu hình trong trang Settings; các thay đổi áp dụng cho lịch chọn ngày và khung giờ đặt của khách.
 - Giờ đặt phải cách hiện tại tối thiểu một giờ và được mở trước 90 ngày.
 - Hệ thống cho phép đặt trùng giờ theo quy trình vận hành hiện tại của tiệm.

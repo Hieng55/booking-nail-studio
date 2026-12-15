@@ -7,6 +7,7 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   const SERVICE_CATEGORIES = ['Nail Enhancements', 'Dipping Powder', 'Additional Services', 'Kid Services (10 & Under)', 'Waxing'];
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   let token = sessionStorage.getItem('royal_admin') || '';
   let services = [];
@@ -95,6 +96,7 @@
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       if (PAGE === 'services') await loadServices();
+      if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
     } catch (_) {
       logout(false);
@@ -369,6 +371,43 @@
     } catch (error) { toast(error.message, 'error'); }
   }
 
+  function renderHours(hours) {
+    $('#hours-list').innerHTML = WEEKDAYS.map((day, index) => {
+      const entry = hours?.[String(index)] || { open: index !== 0, start: '10:00', end: index === 6 ? '18:00' : '19:00' };
+      return `<div class="hours-row ${entry.open ? '' : 'closed'}" data-day="${index}"><label class="hours-day"><input name="dayOpen${index}" type="checkbox" ${entry.open ? 'checked' : ''}><span>${day}</span></label><div class="hours-times"><label>Open<input name="dayStart${index}" type="time" step="1800" value="${escapeHtml(entry.start)}" ${entry.open ? '' : 'disabled'}></label><span>to</span><label>Close<input name="dayEnd${index}" type="time" step="1800" value="${escapeHtml(entry.end)}" ${entry.open ? '' : 'disabled'}></label></div><strong>${entry.open ? 'Open' : 'Closed'}</strong></div>`;
+    }).join('');
+    document.querySelectorAll('.hours-day input').forEach(input => input.addEventListener('change', () => {
+      const row = input.closest('.hours-row');
+      row.classList.toggle('closed', !input.checked);
+      row.querySelectorAll('.hours-times input').forEach(field => field.disabled = !input.checked);
+      row.querySelector(':scope > strong').textContent = input.checked ? 'Open' : 'Closed';
+    }));
+  }
+
+  async function loadSettings() {
+    try {
+      const data = await api('admin_settings');
+      const form = $('#settings-form');
+      form.elements.businessName.value = data.settings.businessName || '';
+      form.elements.phone.value = data.settings.phone || '';
+      form.elements.address.value = data.settings.address || '';
+      renderHours(data.settings.hours || {});
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    const form = event.target;
+    const hours = {};
+    WEEKDAYS.forEach((_, index) => { hours[String(index)] = { open: form.elements[`dayOpen${index}`].checked, start: form.elements[`dayStart${index}`].value, end: form.elements[`dayEnd${index}`].value }; });
+    const payload = { action: 'save_settings', businessName: form.elements.businessName.value.trim(), phone: form.elements.phone.value.trim(), address: form.elements.address.value.trim(), hours };
+    $('#settings-error').textContent = '';
+    try {
+      await api('save_settings', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Settings saved');
+    } catch (error) { $('#settings-error').textContent = error.message; }
+  }
+
   function setAdminMenu(open) {
     const toggle = $('.admin-menu-toggle');
     const sidebar = toggle?.closest('aside');
@@ -412,6 +451,7 @@
   document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
   $('#booking-form')?.addEventListener('submit', saveBooking);
   $('#service-form')?.addEventListener('submit', saveService);
+  $('#settings-form')?.addEventListener('submit', saveSettings);
   if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
   if (token) showAdmin();
