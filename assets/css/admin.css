@@ -22,10 +22,10 @@
   .stats article:last-child{grid-column:1/-1}
   .stats small{font-size:14px;letter-spacing:.08em}
   .stats strong{font-size:29px}
-  .appointment-filters{grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 10px}.appointment-filters input,.appointment-filters button{grid-column:1/-1}.appointment-filters input,.appointment-filters select,.appointment-filters button{min-width:0;width:100%;min-height:46px;font-size:14px}.toolbar{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;grid-template-areas:"mode mode mode" "prev dates next" "today today today";gap:8px;margin:10px 0 18px}
-  .toolbar.range-mode{grid-template-areas:"mode mode mode" "dates dates dates" "prev today next"}
+  .appointment-filters{grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 10px}.appointment-filters input,.appointment-filters button{grid-column:1/-1}.appointment-filters input,.appointment-filters select,.appointment-filters button{min-width:0;width:100%;min-height:46px;font-size:14px}.toolbar{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;grid-template-areas:"mode mode mode" "prev dates next";gap:8px;margin:10px 0 18px}
+  .toolbar.range-mode{grid-template-areas:"mode mode mode" "dates dates dates" "prev . next"}
   .toolbar button,.toolbar input,.toolbar select{min-width:0;width:100%;min-height:46px;padding:9px 8px;font-size:14px;text-align:center}
-  .toolbar #admin-period{grid-area:mode}.toolbar #prev-day{grid-area:prev}.toolbar .period-dates{grid-area:dates}.toolbar #next-day{grid-area:next}.toolbar #go-today{grid-area:today}
+  .toolbar #admin-period{grid-area:mode}.toolbar #prev-day{grid-area:prev}.toolbar .period-dates{grid-area:dates}.toolbar #next-day{grid-area:next}
   .period-dates{width:100%;gap:7px}.period-dates input{min-width:0;flex:1}.period-dates span{font-size:14px;flex:0 0 auto}
   .appointments,.appointment-list{gap:12px}
   .appointment-day+.appointment-day{margin-top:18px}

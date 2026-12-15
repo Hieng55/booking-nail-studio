@@ -144,7 +144,6 @@
     endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
     separator.hidden = !range;
     toolbar.classList.toggle('range-mode', range);
-    $('#go-today').textContent = periodMode === 'month' ? 'This month' : week ? 'This week' : custom ? 'Next 7 days' : 'Today';
     loadBookings();
   }
 
@@ -166,11 +165,6 @@
       currentEndDate = localDate(end);
     } else base.setDate(base.getDate() + amount * (periodMode === 'week' ? 7 : 1));
     setDate(base);
-  }
-
-  function goToCurrentPeriod() {
-    if (periodMode === 'custom') currentEndDate = '';
-    setDate(new Date());
   }
 
   function openPeriodPicker(event) {
@@ -382,7 +376,6 @@
   }
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
-  if ($('#go-today')) $('#go-today').onclick = goToCurrentPeriod;
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
   $('#booking-form')?.addEventListener('submit', saveBooking);
