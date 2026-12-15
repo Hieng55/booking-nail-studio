@@ -94,7 +94,7 @@
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       if (PAGE === 'services') await loadServices();
-      if (PAGE === 'calendar') setDate(new Date());
+      if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
     } catch (_) {
       logout(false);
     }
@@ -201,11 +201,18 @@
 
   const sortBookings = (first, second) => (first.date || '').localeCompare(second.date || '') || (first.time || '').localeCompare(second.time || '');
 
+  function bookingPrice(booking) {
+    if (booking.finalTotal !== null && booking.finalTotal !== undefined && booking.finalTotal !== '') return { label: 'Final', value: `$${Number(booking.finalTotal).toFixed(2).replace(/\.00$/, '')}` };
+    if (booking.total === null || booking.total === undefined || booking.pricingStatus === 'contact') return { label: 'Price', value: 'Contact us' };
+    return { label: 'Estimated', value: `$${Number(booking.total).toFixed(2).replace(/\.00$/, '')}+` };
+  }
+
   function bookingCard(booking) {
     const status = String(booking.status || 'pending');
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
+    const price = bookingPrice(booking);
     const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}" data-status="${escapeHtml(status)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
-    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
+    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
   }
 
   function formatBookingDate(value) {
@@ -269,6 +276,10 @@
     form.elements.time.value = booking.time || '';
     form.elements.finalTotal.value = booking.finalTotal ?? '';
     form.elements.note.value = booking.note || '';
+    const selectedIds = new Set((booking.services || []).map(service => String(service.id)));
+    const options = services.slice();
+    (booking.services || []).forEach(service => { if (!options.some(option => String(option.id) === String(service.id))) options.push(service); });
+    $('#booking-service-options').innerHTML = options.map(service => `<label class="booking-service-choice"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${selectedIds.has(String(service.id)) ? 'checked' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.priceLabel || `$${service.price ?? 0}+`)}</small></span></label>`).join('');
     $('#booking-error').textContent = '';
     $('#booking-dialog').showModal();
   }
@@ -276,7 +287,9 @@
   async function saveBooking(event) {
     event.preventDefault();
     const form = event.target;
-    const payload = { action: 'update_booking_details', id: form.elements.id.value, name: form.elements.name.value.trim(), phone: form.elements.phone.value.trim(), email: form.elements.email.value.trim(), date: form.elements.date.value, time: form.elements.time.value, finalTotal: form.elements.finalTotal.value, note: form.elements.note.value.trim() };
+    const serviceIds = [...form.querySelectorAll('input[name="serviceIds"]:checked')].map(input => input.value);
+    if (!serviceIds.length) { $('#booking-error').textContent = 'Select at least one service.'; return; }
+    const payload = { action: 'update_booking_details', id: form.elements.id.value, name: form.elements.name.value.trim(), phone: form.elements.phone.value.trim(), email: form.elements.email.value.trim(), date: form.elements.date.value, time: form.elements.time.value, serviceIds, finalTotal: form.elements.finalTotal.value, note: form.elements.note.value.trim() };
     try {
       await api('update_booking_details', { method: 'POST', body: JSON.stringify(payload) });
       $('#booking-dialog').close();

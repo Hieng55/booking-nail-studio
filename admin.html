@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=45">
-  <link rel="stylesheet" href="assets/css/admin.css?v=45">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=46">
+  <link rel="stylesheet" href="assets/css/admin.css?v=46">
 </head>
 <body data-admin-page="calendar">
   <section class="login-screen" id="login-screen">
@@ -48,12 +48,13 @@
       <div class="form-row"><label>Customer name<input name="name" required maxlength="80"></label><label>Phone<input name="phone" type="tel" required maxlength="30"></label></div>
       <label>Email<input name="email" type="email" maxlength="120"></label>
       <div class="form-row"><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" step="1800" required></label></div>
+      <fieldset class="booking-services-field"><legend>Services</legend><div class="booking-service-options" id="booking-service-options"></div></fieldset>
       <label>Final price ($)<input name="finalTotal" type="number" min="0" max="100000" step="0.01" placeholder="Leave blank to keep estimate"></label>
       <label>Note<textarea name="note" rows="4" maxlength="500"></textarea></label>
       <div class="error" id="booking-error"></div><button class="primary" type="submit">Save changes</button>
     </form>
   </dialog>
   <div class="admin-toast" id="admin-toast"></div>
-  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=45" defer></script><script src="assets/js/admin.js?v=45" defer></script>
+  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=46" defer></script><script src="assets/js/admin.js?v=46" defer></script>
 </body>
 </html>
