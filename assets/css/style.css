@@ -83,3 +83,4 @@ html{background:#f2dfcf}body{background:transparent}body:before{display:block;in
 
 /* Final-step actions must not cover the consent text */
 @media(max-width:430px){.form-step[data-step="5"] .step-actions{position:static;bottom:auto;background:none;backdrop-filter:none;padding-top:22px}.form-step[data-step="5"] .consent{margin-bottom:4px;line-height:1.55}.form-step[data-step="5"] .form-error{margin-bottom:0}}
+.swal2-popup{font-family:"Jost",sans-serif;border-radius:22px}.swal2-title{font-family:"Forum",serif;font-weight:400}.swal2-confirm,.swal2-cancel{border-radius:12px}

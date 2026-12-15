@@ -6,5 +6,8 @@
     "esbuild": "^0.28.2",
     "lucide": "^1.91.0",
     "morphicons": "^2.0.2"
+  },
+  "dependencies": {
+    "sweetalert2": "^11.26.28"
   }
 }
