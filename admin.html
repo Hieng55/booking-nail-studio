@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=40">
-  <link rel="stylesheet" href="assets/css/admin.css?v=40">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=41">
+  <link rel="stylesheet" href="assets/css/admin.css?v=41">
 </head>
 <body data-admin-page="calendar">
   <section class="login-screen" id="login-screen">
@@ -35,18 +35,12 @@
           <div class="period-dates"><input type="date" id="admin-date" aria-label="Choose date"><span id="range-separator" hidden>to</span><input type="date" id="admin-end-date" aria-label="End of week" hidden readonly></div>
           <button id="next-day" type="button" aria-label="Next period">→</button><button id="go-today" type="button">Today</button>
         </div>
-        <div class="calendar-status-tabs" role="group" aria-label="Filter appointments by status">
-          <button class="active" type="button" aria-pressed="true" data-calendar-status="all">All <b>0</b></button>
-          <button type="button" aria-pressed="false" data-calendar-status="pending">Pending <b>0</b></button>
-          <button type="button" aria-pressed="false" data-calendar-status="confirmed">Confirmed <b>0</b></button>
-          <button type="button" aria-pressed="false" data-calendar-status="completed">Completed <b>0</b></button>
-          <button type="button" aria-pressed="false" data-calendar-status="cancelled">Cancelled <b>0</b></button>
-        </div>
+        <label class="calendar-status-filter"><span>Status</span><select id="calendar-status-filter" aria-label="Filter appointments by status"><option value="all" data-label="All">All (0)</option><option value="pending" data-label="Pending">Pending (0)</option><option value="confirmed" data-label="Confirmed">Confirmed (0)</option><option value="completed" data-label="Completed">Completed (0)</option><option value="cancelled" data-label="Cancelled">Cancelled (0)</option></select></label>
         <div class="appointments calendar-appointments" id="appointments"><p class="empty">Loading appointments…</p></div>
       </section>
     </main>
   </div>
   <div class="admin-toast" id="admin-toast"></div>
-  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=40" defer></script><script src="assets/js/admin.js?v=40" defer></script>
+  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=41" defer></script><script src="assets/js/admin.js?v=41" defer></script>
 </body>
 </html>

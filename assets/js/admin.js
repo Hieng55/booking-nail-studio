@@ -181,11 +181,10 @@
   }
 
   function updateCalendarStatusCounts() {
-    document.querySelectorAll('[data-calendar-status]').forEach(button => {
-      const status = button.dataset.calendarStatus;
+    document.querySelectorAll('#calendar-status-filter option').forEach(option => {
+      const status = option.value;
       const count = status === 'all' ? currentBookings.length : currentBookings.filter(item => item.status === status).length;
-      const badge = button.querySelector('b');
-      if (badge) badge.textContent = count;
+      option.textContent = `${option.dataset.label} (${count})`;
     });
   }
 
@@ -366,15 +365,7 @@
   if ($('#logout')) $('#logout').onclick = () => logout();
   if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
   if ($('#admin-status-filter')) $('#admin-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
-  document.querySelectorAll('[data-calendar-status]').forEach(button => button.addEventListener('click', () => {
-    statusFilter = button.dataset.calendarStatus;
-    document.querySelectorAll('[data-calendar-status]').forEach(item => {
-      const active = item === button;
-      item.classList.toggle('active', active);
-      item.setAttribute('aria-pressed', String(active));
-    });
-    applyBookingFilter();
-  }));
+  if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
   if ($('#admin-service-filter')) $('#admin-service-filter').onchange = event => { serviceFilter = event.target.value; applyBookingFilter(); };
   if ($('#admin-search')) $('#admin-search').oninput = event => { searchTerm = event.target.value.trim(); applyBookingFilter(); };
   if ($('#export-bookings')) $('#export-bookings').onclick = exportBookings;
