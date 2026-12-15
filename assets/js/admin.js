@@ -120,6 +120,8 @@
     const separator = $('#range-separator');
     const toolbar = $('#appointment-toolbar');
     const week = periodMode === 'week';
+    const custom = periodMode === 'custom';
+    const range = week || custom;
     const selected = week ? weekStart(date) : new Date(date);
 
     currentDate = periodMode === 'month' ? localDate(selected).slice(0, 7) : localDate(selected);
@@ -131,28 +133,49 @@
       end.setDate(end.getDate() + 6);
       currentEndDate = localDate(end);
       endInput.value = currentEndDate;
+    } else if (custom) {
+      if (!currentEndDate || currentEndDate < currentDate) {
+        const end = new Date(selected);
+        end.setDate(end.getDate() + 6);
+        currentEndDate = localDate(end);
+      }
+      endInput.value = currentEndDate;
     } else {
       currentEndDate = '';
     }
 
-    endInput.hidden = !week;
-    separator.hidden = !week;
-    toolbar.classList.toggle('range-mode', week);
-    $('#go-today').textContent = periodMode === 'month' ? 'This month' : week ? 'This week' : 'Today';
+    endInput.hidden = !range;
+    endInput.readOnly = week;
+    endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
+    separator.hidden = !range;
+    toolbar.classList.toggle('range-mode', range);
+    $('#go-today').textContent = periodMode === 'month' ? 'This month' : week ? 'This week' : custom ? 'Next 7 days' : 'Today';
     loadBookings();
   }
 
   function changePeriod(mode) {
     const base = currentDate ? dateValue(currentDate) : new Date();
     periodMode = mode;
+    if (mode === 'custom') currentEndDate = '';
     setDate(base);
   }
 
   function shiftPeriod(amount) {
     const base = dateValue(currentDate);
     if (periodMode === 'month') base.setMonth(base.getMonth() + amount);
-    else base.setDate(base.getDate() + amount * (periodMode === 'week' ? 7 : 1));
+    else if (periodMode === 'custom') {
+      const end = dateValue(currentEndDate);
+      const length = Math.max(1, Math.round((end - base) / 86400000) + 1);
+      base.setDate(base.getDate() + amount * length);
+      end.setDate(end.getDate() + amount * length);
+      currentEndDate = localDate(end);
+    } else base.setDate(base.getDate() + amount * (periodMode === 'week' ? 7 : 1));
     setDate(base);
+  }
+
+  function goToCurrentPeriod() {
+    if (periodMode === 'custom') currentEndDate = '';
+    setDate(new Date());
   }
 
   function openPeriodPicker(event) {
@@ -214,7 +237,7 @@
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `appointments-${currentDate}${periodMode === 'week' ? `-to-${currentEndDate}` : ''}.csv`;
+    link.download = `appointments-${currentDate}${periodMode === 'week' || periodMode === 'custom' ? `-to-${currentEndDate}` : ''}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -222,7 +245,7 @@
   async function loadBookings() {
     if (!$('#appointments')) return;
     try {
-      const query = periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
+      const query = periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
       const data = await api('bookings', { query });
       currentBookings = data.bookings || [];
       applyBookingFilter();
@@ -260,7 +283,8 @@
 
     if (!sorted.length) {
       const statusText = statusFilter !== 'all' ? `${statusFilter} ` : '';
-      $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments for this ${periodMode}.</p>`;
+      const periodLabel = periodMode === 'custom' ? 'date range' : periodMode;
+      $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments for this ${periodLabel}.</p>`;
     } else if (periodMode !== 'day') {
       const groups = sorted.reduce((all, item) => { if (!all[item.date]) all[item.date] = []; all[item.date].push(item); return all; }, {});
       $('#appointments').innerHTML = Object.entries(groups).map(([date, bookings]) => `<section class="appointment-day"><div class="appointment-date"><strong>${escapeHtml(formatBookingDate(date))}</strong><span>${bookings.length} appointment${bookings.length === 1 ? '' : 's'}</span></div><div class="appointment-list">${bookings.map(bookingCard).join('')}</div></section>`).join('');
@@ -376,9 +400,23 @@
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPeriodPicker(event); }
     });
   }
+  if ($('#admin-end-date')) {
+    $('#admin-end-date').onchange = event => {
+      if (event.target.value < currentDate) {
+        event.target.value = currentDate;
+        toast('End date cannot be before start date.', 'warning');
+      }
+      currentEndDate = event.target.value;
+      loadBookings();
+    };
+    $('#admin-end-date').addEventListener('click', event => { if (!event.currentTarget.readOnly) openPeriodPicker(event); });
+    $('#admin-end-date').addEventListener('keydown', event => {
+      if (!event.currentTarget.readOnly && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPeriodPicker(event); }
+    });
+  }
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
-  if ($('#go-today')) $('#go-today').onclick = () => setDate(new Date());
+  if ($('#go-today')) $('#go-today').onclick = goToCurrentPeriod;
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('.dialog-close')) $('.dialog-close').onclick = () => $('#service-dialog').close();
   $('#service-form')?.addEventListener('submit', saveService);
