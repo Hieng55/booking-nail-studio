@@ -63,7 +63,7 @@ $body = $_SERVER['REQUEST_METHOD'] === 'POST' ? input() : [];
 $action = $_GET['action'] ?? $body['action'] ?? '';
 
 if ($action === 'services') { $services = array_values(array_filter(readJson(SERVICES_FILE), fn($s) => ($s['active'] ?? true) === true)); respond(['services' => $services]); }
-if ($action === 'settings') respond(['settings' => getSettings()]);
+if ($action === 'settings') respond(['settings' => getSettings(), 'todayDay' => (int)date('w')]);
 
 if ($action === 'availability') {
     $date = clean($_GET['date'] ?? '', 10); if (!validDate($date)) respond(['message' => 'Invalid date'], 422);
