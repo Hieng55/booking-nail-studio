@@ -6,11 +6,11 @@
   const $ = selector => document.querySelector(selector);
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-  const SERVICE_CATEGORIES = ['Nail Enhancements', 'Dipping Powder', 'Additional Services', 'Kid Services (10 & Under)', 'Waxing'];
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   let token = sessionStorage.getItem('royal_admin') || '';
   let services = [];
+  let categories = [];
   let currentBookings = [];
   let currentDate = '';
   let currentEndDate = '';
@@ -95,7 +95,7 @@
       await api('verify');
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
-      if (PAGE === 'services') await loadServices();
+      if (PAGE === 'services') { await loadCategories(); await loadServices(); }
       if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
     } catch (_) {
@@ -321,6 +321,7 @@
       const data = await api('admin_services');
       services = data.services || [];
       if ($('#service-table')) renderServices();
+      if ($('#category-admin-list')) renderCategories();
     } catch (error) { toast(error.message, 'error'); }
   }
 
@@ -329,7 +330,60 @@
     body.innerHTML = services.map(service => `<tr><td><strong>${escapeHtml(service.name)}</strong></td><td>${escapeHtml(service.category)}</td><td>${escapeHtml(service.priceLabel || `$${service.price}+`)}</td><td>${Number(service.duration)} min</td><td><span class="tag ${service.active === false ? 'off' : ''}">${service.active === false ? 'Hidden' : 'Active'}</span></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(service.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(service.id)}">Delete</button></td></tr>`).join('');
     document.querySelectorAll('.edit-service').forEach(button => button.onclick = () => openService(button.dataset.id));
     document.querySelectorAll('.delete-service').forEach(button => button.onclick = () => removeService(button.dataset.id));
-    $('#service-category').innerHTML = '<option value="">Choose a category</option>' + SERVICE_CATEGORIES.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+    $('#service-category').innerHTML = '<option value="">Choose a category</option>' + categories.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+  }
+
+  async function loadCategories() {
+    try {
+      const data = await api('admin_categories');
+      categories = data.categories || [];
+      if ($('#category-admin-list')) renderCategories();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  function renderCategories() {
+    const list = $('#category-admin-list');
+    list.innerHTML = categories.map(category => {
+      const count = services.filter(service => service.category === category).length;
+      const cannotDelete = count > 0 || categories.length <= 1;
+      const deleteTitle = count ? 'Move or delete its services first' : 'At least one category is required';
+      return `<article class="category-admin-item"><div><strong>${escapeHtml(category)}</strong><small>${count} service${count === 1 ? '' : 's'}</small></div><div><button class="edit-category" data-name="${escapeHtml(category)}">Edit</button><button class="delete-category" data-name="${escapeHtml(category)}" ${cannotDelete ? `disabled title="${deleteTitle}"` : ''}>Delete</button></div></article>`;
+    }).join('');
+    document.querySelectorAll('.edit-category').forEach(button => button.onclick = () => openCategory(button.dataset.name));
+    document.querySelectorAll('.delete-category:not(:disabled)').forEach(button => button.onclick = () => removeCategory(button.dataset.name));
+  }
+
+  function openCategory(name = '') {
+    const form = $('#category-form');
+    form.reset();
+    form.elements.oldName.value = name;
+    form.elements.name.value = name;
+    $('#category-dialog-title').textContent = name ? 'Edit category' : 'Add category';
+    $('#category-error').textContent = '';
+    $('#category-dialog').showModal();
+    form.elements.name.focus();
+  }
+
+  async function saveCategory(event) {
+    event.preventDefault();
+    const form = event.target;
+    try {
+      await api('save_category', { method: 'POST', body: JSON.stringify({ action: 'save_category', oldName: form.elements.oldName.value, name: form.elements.name.value.trim() }) });
+      $('#category-dialog').close();
+      toast('Category saved');
+      await loadCategories();
+      await loadServices();
+    } catch (error) { $('#category-error').textContent = error.message; }
+  }
+
+  async function removeCategory(name) {
+    if (!await confirmAction('Delete category?', `Delete “${name}”?`)) return;
+    try {
+      await api('delete_category', { method: 'POST', body: JSON.stringify({ action: 'delete_category', name }) });
+      toast('Category deleted');
+      await loadCategories();
+      await loadServices();
+    } catch (error) { toast(error.message, 'error'); }
   }
 
   function openService(id = '') {
@@ -448,9 +502,11 @@
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
   if ($('#add-service')) $('#add-service').onclick = () => openService();
+  if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
   $('#booking-form')?.addEventListener('submit', saveBooking);
   $('#service-form')?.addEventListener('submit', saveService);
+  $('#category-form')?.addEventListener('submit', saveCategory);
   $('#settings-form')?.addEventListener('submit', saveSettings);
   if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 

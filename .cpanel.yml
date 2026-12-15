@@ -10,3 +10,4 @@ deployment:
     - /bin/cp data/.htaccess ${DEPLOYPATH}data/.htaccess
     - /bin/test -f ${DEPLOYPATH}data/services.json || /bin/cp data/services.json ${DEPLOYPATH}data/services.json
     - /bin/test -f ${DEPLOYPATH}data/settings.json || /bin/cp data/settings.json ${DEPLOYPATH}data/settings.json
+    - /bin/test -f ${DEPLOYPATH}data/categories.json || /bin/cp data/categories.json ${DEPLOYPATH}data/categories.json
