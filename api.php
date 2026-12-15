@@ -82,7 +82,7 @@ if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 requireAdmin();
 if ($action === 'verify') respond(['success' => true]);
-if ($action === 'bookings') { $date = clean($_GET['date'] ?? '', 10); $items = array_values(array_filter(readJson(BOOKINGS_FILE), fn($b) => ($b['date'] ?? '') === $date)); respond(['bookings' => $items]); }
+if ($action === 'bookings') { $date = clean($_GET['date'] ?? '', 10); $month = clean($_GET['month'] ?? '', 7); $items = readJson(BOOKINGS_FILE); if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) $items = array_values(array_filter($items, fn($b) => strpos((string)($b['date'] ?? ''), $month . '-') === 0)); else $items = array_values(array_filter($items, fn($b) => ($b['date'] ?? '') === $date)); respond(['bookings' => $items]); }
 if ($action === 'admin_services') respond(['services' => readJson(SERVICES_FILE)]);
 if ($action === 'update_booking' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id = clean($body['id'] ?? '', 40); $status = clean($body['status'] ?? '', 20); if (!in_array($status, ['pending','confirmed','completed','cancelled'], true)) respond(['message'=>'Invalid status'],422); $items=readJson(BOOKINGS_FILE); foreach($items as &$item) if(($item['id']??'')===$id)$item['status']=$status; writeJson(BOOKINGS_FILE,$items); respond(['success'=>true]); }
 if ($action === 'delete_booking' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id=clean($body['id']??'',40); $items=array_values(array_filter(readJson(BOOKINGS_FILE),fn($b)=>($b['id']??'')!==$id)); writeJson(BOOKINGS_FILE,$items); respond(['success'=>true]); }
