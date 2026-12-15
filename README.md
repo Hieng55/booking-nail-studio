@@ -22,7 +22,20 @@ Mở `http://localhost:8080`. Trang quản trị: `http://localhost:8080/admin.h
 5. Đảm bảo thư mục `data` có quyền ghi (`755`; một số host có thể cần `775`). Không đặt `777` nếu không bắt buộc.
 6. Bật SSL/HTTPS và thử tạo một booking thật.
 
-`.htaccess` đã chặn truy cập trực tiếp vào `config.php` và các file JSON.
+Khi deploy bằng `.cpanel.yml` của dự án này, vị trí đúng là `/home/nailstud/public_html/config.php`, cùng cấp với `api.php`. Không đặt file ở `public_html/api/config.php`. Các lần deploy sau không ghi đè `config.php`, `data/bookings.json` hoặc `data/services.json` đang dùng trên server.
+
+`config.php` không được commit lên Git. `.htaccess` ở thư mục gốc và `data/.htaccess` chặn truy cập trực tiếp vào cấu hình, JSON và file backup.
+
+Các tùy chọn bảo mật trong `config.php`:
+
+```php
+'session_idle_timeout' => 1800,     // 30 phút không hoạt động
+'session_absolute_timeout' => 28800, // tối đa 8 giờ
+'login_max_attempts' => 5,
+'login_lockout_seconds' => 900,
+'booking_max_submissions' => 5,
+'booking_rate_window' => 600,
+```
 
 ## Kết nối Telegram
 
@@ -43,11 +56,13 @@ Giao diện được tối ưu theo phong cách native mobile app: card bo tròn
 
 Visual system sử dụng glassmorphism theo hướng tối giản: một app shell kính lớn, nền gradient mềm, viền sáng và blur; các section liên kết bằng khoảng trắng thay vì chia thành nhiều card có box shadow. Shadow chỉ được dùng có chủ đích cho app shell, CTA và thanh điều hướng.
 
-Mỗi khung 30 phút chỉ nhận một booking, phù hợp yêu cầu không chia thợ. Booking mới được lưu vào `data/bookings.json` và gửi Telegram. Admin có thể xem theo ngày, cập nhật trạng thái, xóa lịch và quản lý dịch vụ.
+Mỗi khung 30 phút có thể nhận nhiều booking. Booking mới được lưu nguyên tử vào `data/bookings.json`, file `data/bookings.backup.json` giữ phiên bản gần nhất trước mỗi thay đổi, và thông báo được gửi qua Telegram.
+
+Admin có thể xem theo ngày, khoảng ngày hoặc tháng; lọc trạng thái/dịch vụ; tìm theo khách, điện thoại, email hoặc mã booking; xuất CSV; nhập giá cuối cùng; cập nhật trạng thái; xóa lịch và quản lý dịch vụ.
 
 ## Lưu ý vận hành
 
 - Giá có dấu `+` là giá ước tính; tiệm xác nhận giá cuối cùng.
 - Sunday tự động đóng; Mon–Fri 10AM–7PM, Saturday 10AM–6PM.
 - Giờ đặt phải cách hiện tại tối thiểu một giờ và được mở trước 90 ngày.
-- Để tăng sức chứa sau này, có thể thêm trường số ghế phục vụ mỗi khung giờ mà vẫn không cần chia thợ.
+- Hệ thống cho phép đặt trùng giờ theo quy trình vận hành hiện tại của tiệm.

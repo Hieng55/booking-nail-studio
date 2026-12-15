@@ -1,2 +1,5 @@
 node_modules/
 config.php
+data/bookings.backup.json
+data/login_attempts.json
+data/booking_rate.json
