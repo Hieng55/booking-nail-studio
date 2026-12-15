@@ -207,12 +207,18 @@
     return { label: 'Estimated', value: `$${Number(booking.total).toFixed(2).replace(/\.00$/, '')}+` };
   }
 
+  function servicePrice(service) {
+    if (service.priceLabel) return service.priceLabel;
+    const value = Number(service.price ?? 0).toFixed(2).replace(/\.00$/, '');
+    return `$${value}+`;
+  }
+
   function bookingCard(booking) {
     const status = String(booking.status || 'pending');
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
     const price = bookingPrice(booking);
     const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}" data-status="${escapeHtml(status)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
-    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
+    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span class="service-tag">${escapeHtml(service.name)}<b>${escapeHtml(servicePrice(service))}</b></span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
   }
 
   function formatBookingDate(value) {
@@ -279,7 +285,7 @@
     const selectedIds = new Set((booking.services || []).map(service => String(service.id)));
     const options = services.slice();
     (booking.services || []).forEach(service => { if (!options.some(option => String(option.id) === String(service.id))) options.push(service); });
-    $('#booking-service-options').innerHTML = options.map(service => `<label class="booking-service-choice"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${selectedIds.has(String(service.id)) ? 'checked' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.priceLabel || `$${service.price ?? 0}+`)}</small></span></label>`).join('');
+    $('#booking-service-options').innerHTML = options.map(service => `<label class="booking-service-choice"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${selectedIds.has(String(service.id)) ? 'checked' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(servicePrice(service))}</small></span></label>`).join('');
     $('#booking-error').textContent = '';
     $('#booking-dialog').showModal();
   }
