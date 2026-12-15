@@ -70,3 +70,7 @@
 /* Multi-page admin navigation */
 .nav-item{display:block;text-decoration:none}.calendar-home .toolbar{margin-top:0}.calendar-appointments .appointment{min-height:0}.calendar-appointments .appointment-day{margin-bottom:4px}
 @media(max-width:600px){aside nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-item{padding-inline:4px}.logout{width:46px;padding-inline:2px;font-size:0}.logout:before{content:"Exit";font-size:14px}}
+
+/* Quick status filter on the calendar page */
+.calendar-status-tabs{display:flex;gap:8px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}.calendar-status-tabs::-webkit-scrollbar{display:none}.calendar-status-tabs button{min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--muted);font:500 14px Jost,sans-serif;white-space:nowrap;cursor:pointer}.calendar-status-tabs button b{display:inline-grid;min-width:24px;height:24px;margin-left:5px;padding:0 6px;place-items:center;border-radius:999px;background:#eee7dd;color:var(--ink);font-size:14px}.calendar-status-tabs button.active{border-color:var(--gold);background:var(--deep);color:#fff}.calendar-status-tabs button.active b{background:#ead49c;color:var(--deep)}
+@media(max-width:600px){.calendar-status-tabs{margin-inline:-14px;padding:0 14px 4px}.calendar-status-tabs button{min-height:44px}}
