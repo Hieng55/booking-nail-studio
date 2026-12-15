@@ -14,8 +14,6 @@
   let currentEndDate = '';
   let periodMode = $('#admin-period')?.value || 'day';
   let statusFilter = 'all';
-  let serviceFilter = 'all';
-  let searchTerm = '';
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -96,10 +94,7 @@
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       if (PAGE === 'services') await loadServices();
-      if (PAGE === 'calendar' || PAGE === 'bookings') {
-        setDate(new Date());
-        if (PAGE === 'bookings') loadServices();
-      }
+      if (PAGE === 'calendar') setDate(new Date());
     } catch (_) {
       logout(false);
     }
@@ -185,21 +180,8 @@
     } else input.focus();
   }
 
-  function filteredBookings() {
-    const query = searchTerm.toLowerCase();
-    return currentBookings.filter(item => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (serviceFilter !== 'all' && !(item.services || []).some(service => String(service.id) === serviceFilter)) return false;
-      if (!query) return true;
-      const haystack = [item.code, item.name, item.phone, item.email, item.note, ...(item.services || []).map(service => service.name)].join(' ').toLowerCase();
-      return haystack.includes(query);
-    });
-  }
-
   function applyBookingFilter() {
-    const items = PAGE === 'bookings'
-      ? filteredBookings()
-      : statusFilter === 'all' ? currentBookings : currentBookings.filter(item => item.status === statusFilter);
+    const items = statusFilter === 'all' ? currentBookings : currentBookings.filter(item => item.status === statusFilter);
     renderBookings(items);
   }
 
@@ -209,37 +191,6 @@
       const count = status === 'all' ? currentBookings.length : currentBookings.filter(item => item.status === status).length;
       option.textContent = `${option.dataset.label} (${count})`;
     });
-  }
-
-  function renderServiceFilter() {
-    const select = $('#admin-service-filter');
-    if (!select) return;
-    const selected = serviceFilter;
-    select.innerHTML = '<option value="all">All services</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}</option>`).join('');
-    select.value = services.some(service => String(service.id) === selected) ? selected : 'all';
-    serviceFilter = select.value;
-  }
-
-  function exportBookings() {
-    const items = filteredBookings();
-    if (!items.length) {
-      toast('No appointments to export.', 'warning');
-      return;
-    }
-    const quote = value => {
-      let cell = String(value ?? '');
-      if (/^[\s]*[=+\-@]/.test(cell)) cell = `'${cell}`;
-      return `"${cell.replace(/"/g, '""')}"`;
-    };
-    const headers = ['Date', 'Time', 'Code', 'Name', 'Phone', 'Email', 'Services', 'Status', 'Estimated total', 'Final total', 'Note'];
-    const rows = items.slice().sort(sortBookings).map(item => [item.date, item.time, item.code, item.name, item.phone, item.email, (item.services || []).map(service => service.name).join(' | '), item.status, item.total ?? 'Contact us', item.finalTotal ?? '', item.note]);
-    const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(quote).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `appointments-${currentDate}${periodMode === 'week' || periodMode === 'custom' ? `-to-${currentEndDate}` : ''}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   async function loadBookings() {
@@ -258,11 +209,9 @@
 
   function bookingCard(booking) {
     const status = String(booking.status || 'pending');
-    const statusLabel = status[0].toUpperCase() + status.slice(1);
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
-    const priceHint = booking.total === null || booking.total === undefined ? 'Enter price' : `Est. $${booking.total}`;
-    const actions = PAGE === 'bookings' ? `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><label class="final-price-control"><span>Final price</span><input class="final-price-input" data-id="${escapeHtml(booking.id)}" type="number" min="0" step="0.01" value="${booking.finalTotal === null || booking.finalTotal === undefined ? '' : escapeHtml(booking.finalTotal)}" placeholder="${escapeHtml(priceHint)}"></label><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>` : '';
-    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div><span class="status-badge ${escapeHtml(status)}">${escapeHtml(statusLabel)}</span></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
+    const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
+    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
   }
 
   function formatBookingDate(value) {
@@ -292,11 +241,9 @@
       $('#appointments').innerHTML = sorted.map(bookingCard).join('');
     }
 
-    if (PAGE === 'bookings') {
-      document.querySelectorAll('.status-select').forEach(element => element.addEventListener('change', () => updateBooking(element.dataset.id, element.value)));
-      document.querySelectorAll('.final-price-input').forEach(element => element.addEventListener('change', () => updateBookingPrice(element.dataset.id, element.value)));
-      document.querySelectorAll('.delete-booking').forEach(element => element.addEventListener('click', () => deleteBooking(element.dataset.id)));
-    }
+    document.querySelectorAll('.status-select').forEach(element => element.addEventListener('change', () => updateBooking(element.dataset.id, element.value)));
+    document.querySelectorAll('.edit-booking').forEach(element => element.addEventListener('click', () => openBookingEditor(element.dataset.id)));
+    document.querySelectorAll('.delete-booking').forEach(element => element.addEventListener('click', () => deleteBooking(element.dataset.id)));
   }
 
   function formatTime(time) {
@@ -312,12 +259,33 @@
     } catch (error) { toast(error.message, 'error'); }
   }
 
-  async function updateBookingPrice(id, value) {
+  function openBookingEditor(id) {
+    const booking = currentBookings.find(item => String(item.id) === String(id));
+    if (!booking) return;
+    const form = $('#booking-form');
+    form.reset();
+    form.elements.id.value = booking.id || '';
+    form.elements.name.value = booking.name || '';
+    form.elements.phone.value = booking.phone || '';
+    form.elements.email.value = booking.email || '';
+    form.elements.date.value = booking.date || '';
+    form.elements.time.value = booking.time || '';
+    form.elements.finalTotal.value = booking.finalTotal ?? '';
+    form.elements.note.value = booking.note || '';
+    $('#booking-error').textContent = '';
+    $('#booking-dialog').showModal();
+  }
+
+  async function saveBooking(event) {
+    event.preventDefault();
+    const form = event.target;
+    const payload = { action: 'update_booking_details', id: form.elements.id.value, name: form.elements.name.value.trim(), phone: form.elements.phone.value.trim(), email: form.elements.email.value.trim(), date: form.elements.date.value, time: form.elements.time.value, finalTotal: form.elements.finalTotal.value, note: form.elements.note.value.trim() };
     try {
-      await api('update_booking_price', { method: 'POST', body: JSON.stringify({ action: 'update_booking_price', id, finalTotal: value }) });
-      toast(value === '' ? 'Final price cleared' : 'Final price saved');
+      await api('update_booking_details', { method: 'POST', body: JSON.stringify(payload) });
+      $('#booking-dialog').close();
+      toast('Appointment saved');
       loadBookings();
-    } catch (error) { toast(error.message, 'error'); }
+    } catch (error) { $('#booking-error').textContent = error.message; }
   }
 
   async function deleteBooking(id) {
@@ -334,7 +302,6 @@
       const data = await api('admin_services');
       services = data.services || [];
       if ($('#service-table')) renderServices();
-      renderServiceFilter();
     } catch (error) { toast(error.message, 'error'); }
   }
 
@@ -388,11 +355,7 @@
   $('#login-form')?.addEventListener('submit', login);
   if ($('#logout')) $('#logout').onclick = () => logout();
   if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
-  if ($('#admin-status-filter')) $('#admin-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
   if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
-  if ($('#admin-service-filter')) $('#admin-service-filter').onchange = event => { serviceFilter = event.target.value; applyBookingFilter(); };
-  if ($('#admin-search')) $('#admin-search').oninput = event => { searchTerm = event.target.value.trim(); applyBookingFilter(); };
-  if ($('#export-bookings')) $('#export-bookings').onclick = exportBookings;
   if ($('#admin-date')) {
     $('#admin-date').onchange = event => setDate(dateValue(event.target.value));
     $('#admin-date').addEventListener('click', openPeriodPicker);
@@ -418,7 +381,8 @@
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
   if ($('#go-today')) $('#go-today').onclick = goToCurrentPeriod;
   if ($('#add-service')) $('#add-service').onclick = () => openService();
-  if ($('.dialog-close')) $('.dialog-close').onclick = () => $('#service-dialog').close();
+  document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
+  $('#booking-form')?.addEventListener('submit', saveBooking);
   $('#service-form')?.addEventListener('submit', saveService);
   if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
