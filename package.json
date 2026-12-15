@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "build:icons": "esbuild assets/js/morph-nav.source.js --bundle --minify --format=iife --target=es2020 --outfile=assets/js/morph-nav.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "lucide": "^1.91.0",
+    "morphicons": "^2.0.2"
+  }
+}

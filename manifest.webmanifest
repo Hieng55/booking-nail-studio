@@ -1,0 +1,23 @@
+{
+  "name": "Royal Nails & Spa Booking",
+  "short_name": "Royal Nails",
+  "description": "Book and manage your Royal Nails & Spa appointment.",
+  "start_url": "./index.html#/services",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5efe4",
+  "theme_color": "#f5efe4",
+  "lang": "en-US",
+  "categories": ["beauty", "lifestyle"],
+  "icons": [
+    {"src": "assets/icons/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "assets/icons/app-icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Choose services", "short_name": "Services", "url": "./index.html#/services"},
+    {"name": "View selection", "short_name": "Selected", "url": "./index.html#/selected"}
+  ]
+}
