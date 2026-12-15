@@ -6,6 +6,7 @@
   const $ = selector => document.querySelector(selector);
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const SERVICE_CATEGORIES = ['Manicure', 'Pedicure', 'Nail Enhancements', 'Dipping Powder', 'Additional Services', 'Kid Services (10 & Under)', 'Waxing'];
 
   let token = sessionStorage.getItem('royal_admin') || '';
   let services = [];
@@ -326,7 +327,8 @@
     body.innerHTML = services.map(service => `<tr><td><strong>${escapeHtml(service.name)}</strong></td><td>${escapeHtml(service.category)}</td><td>${escapeHtml(service.priceLabel || `$${service.price}+`)}</td><td>${Number(service.duration)} min</td><td><span class="tag ${service.active === false ? 'off' : ''}">${service.active === false ? 'Hidden' : 'Active'}</span></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(service.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(service.id)}">Delete</button></td></tr>`).join('');
     document.querySelectorAll('.edit-service').forEach(button => button.onclick = () => openService(button.dataset.id));
     document.querySelectorAll('.delete-service').forEach(button => button.onclick = () => removeService(button.dataset.id));
-    $('#categories').innerHTML = [...new Set(services.map(service => service.category))].map(category => `<option value="${escapeHtml(category)}">`).join('');
+    const categories = [...new Set([...SERVICE_CATEGORIES, ...services.map(service => service.category).filter(Boolean)])];
+    $('#service-category').innerHTML = '<option value="">Choose a category</option>' + categories.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
   }
 
   function openService(id = '') {
