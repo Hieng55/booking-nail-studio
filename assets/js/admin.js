@@ -368,8 +368,20 @@
     } catch (error) { toast(error.message, 'error'); }
   }
 
+  function setAdminMenu(open) {
+    const toggle = $('.admin-menu-toggle');
+    const sidebar = toggle?.closest('aside');
+    if (!toggle || !sidebar) return;
+    sidebar.classList.toggle('menu-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close admin menu' : 'Open admin menu');
+  }
+
   $('#login-form')?.addEventListener('submit', login);
   if ($('#logout')) $('#logout').onclick = () => logout();
+  if ($('.admin-menu-toggle')) $('.admin-menu-toggle').onclick = event => { event.stopPropagation(); setAdminMenu(!event.currentTarget.closest('aside').classList.contains('menu-open')); };
+  document.addEventListener('click', event => { const sidebar = $('.admin-menu-toggle')?.closest('aside'); if (sidebar?.classList.contains('menu-open') && !sidebar.contains(event.target)) setAdminMenu(false); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') setAdminMenu(false); });
   if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
   if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; event.target.dataset.status = event.target.value; applyBookingFilter(); };
   if ($('#admin-date')) {
