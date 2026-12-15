@@ -210,7 +210,7 @@
   function bookingCard(booking) {
     const status = String(booking.status || 'pending');
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
-    const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
+    const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}" data-status="${escapeHtml(status)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
     return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
   }
 
@@ -241,7 +241,7 @@
       $('#appointments').innerHTML = sorted.map(bookingCard).join('');
     }
 
-    document.querySelectorAll('.status-select').forEach(element => element.addEventListener('change', () => updateBooking(element.dataset.id, element.value)));
+    document.querySelectorAll('.status-select').forEach(element => element.addEventListener('change', () => { const previous = element.dataset.status; element.dataset.status = element.value; updateBooking(element.dataset.id, element.value, element, previous); }));
     document.querySelectorAll('.edit-booking').forEach(element => element.addEventListener('click', () => openBookingEditor(element.dataset.id)));
     document.querySelectorAll('.delete-booking').forEach(element => element.addEventListener('click', () => deleteBooking(element.dataset.id)));
   }
@@ -251,12 +251,15 @@
     return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
   }
 
-  async function updateBooking(id, status) {
+  async function updateBooking(id, status, select, previousStatus) {
     try {
       await api('update_booking', { method: 'POST', body: JSON.stringify({ action: 'update_booking', id, status }) });
       toast('Appointment updated');
       loadBookings();
-    } catch (error) { toast(error.message, 'error'); }
+    } catch (error) {
+      if (select) { select.value = previousStatus; select.dataset.status = previousStatus; }
+      toast(error.message, 'error');
+    }
   }
 
   function openBookingEditor(id) {
@@ -355,7 +358,7 @@
   $('#login-form')?.addEventListener('submit', login);
   if ($('#logout')) $('#logout').onclick = () => logout();
   if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
-  if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
+  if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; event.target.dataset.status = event.target.value; applyBookingFilter(); };
   if ($('#admin-date')) {
     $('#admin-date').onchange = event => setDate(dateValue(event.target.value));
     $('#admin-date').addEventListener('click', openPeriodPicker);
