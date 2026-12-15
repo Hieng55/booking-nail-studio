@@ -1,6 +1,6 @@
-const CACHE_NAME = 'royal-nails-shell-v28';
+const CACHE_NAME = 'royal-nails-shell-v29';
 const APP_SHELL = [
-  './', './index.html', './assets/css/style.css', './assets/js/app.js', './assets/js/morph-nav.js', './assets/vendor/sweetalert2/sweetalert2.min.css', './assets/vendor/sweetalert2/sweetalert2.all.min.js',
+  './', './index.html', './assets/css/style.css?v=29', './assets/js/app.js?v=29', './assets/js/morph-nav.js?v=29', './assets/vendor/sweetalert2/sweetalert2.min.css?v=29', './assets/vendor/sweetalert2/sweetalert2.all.min.js?v=29',
   './manifest.webmanifest', './assets/icons/app-icon.svg', './assets/icons/app-icon-192.png', './assets/icons/app-icon-512.png', './assets/images/nail-studio-logo.png', './assets/images/ivory-gold-floral-background.png',
   './assets/icons/app-icon-maskable.svg', './assets/icons/app-icon-192.svg'
 ];
