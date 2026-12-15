@@ -1,0 +1,9 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/nailstud/public_html/
+    - /bin/mkdir -p $DEPLOYPATH
+    - /bin/cp index.html admin.html api.php manifest.webmanifest sw.js .htaccess $DEPLOYPATH
+    - /bin/cp -R assets $DEPLOYPATH
+    - /bin/mkdir -p ${DEPLOYPATH}data
+    - /bin/cp data/services.json ${DEPLOYPATH}data/services.json
