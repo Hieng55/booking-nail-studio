@@ -2,3 +2,52 @@
 @media(max-width:850px){.admin-shell.active{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;align-items:center;padding:15px 18px}.admin-brand{margin:0 auto 0 0}.admin-brand small{display:none}aside nav{display:flex}.logout{margin:0 0 0 10px}.appointment{grid-template-columns:70px 1fr 110px}.appt-services{grid-column:2/4}.icon-button{grid-column:3}.stats{grid-template-columns:1fr 1fr 1fr}main{padding:25px 18px}}@media(max-width:550px){.admin-brand b{display:none}.nav-item,.logout{padding:9px;font-size:10px}main>header{align-items:flex-end}.today{display:none}.stats{gap:7px}.stats article{padding:14px 10px}.stats strong{font-size:24px}.appointment{grid-template-columns:62px 1fr 95px;padding:14px 10px;gap:8px}.section-bar{align-items:flex-start;gap:15px}.section-bar p{margin:0}.form-row{grid-template-columns:1fr}.login-card{padding:35px 25px}}
 .admin-logo{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 8px;filter:drop-shadow(0 6px 12px #6b451c2e)}.admin-brand>img{width:48px;height:48px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 4px 8px #0004)}
 .swal2-popup{font-family:Jost,sans-serif}.swal2-title{font-family:Forum,serif;font-weight:400}
+@media(max-width:600px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .admin-shell.active{display:block;width:100%;min-height:100dvh}
+  aside{position:sticky;top:0;z-index:30;width:100%;height:72px;min-height:72px;padding:10px 12px;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;box-shadow:0 5px 18px #1d171233}
+  .admin-brand{width:46px;height:46px;margin:0;overflow:hidden}
+  .admin-brand>img{width:44px;height:44px}
+  .admin-brand b{display:none}
+  aside nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0}
+  .nav-item,.logout{min-height:44px;margin:0;padding:9px 7px;text-align:center;white-space:nowrap;font-size:14px;border-radius:8px}
+  .nav-item.active{border-left:0;border-bottom:2px solid var(--gold);background:#ffffff10}
+  main{width:100%;padding:24px 14px 40px}
+  main>header{display:block;margin-bottom:22px}
+  main h1{font-size:38px;line-height:1.05;margin-top:7px}
+  .eyebrow,.today{font-size:14px}
+  .today{display:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}
+  .stats article{min-width:0;padding:16px 13px}
+  .stats article:last-child{grid-column:1/-1}
+  .stats small{font-size:14px;letter-spacing:.08em}
+  .stats strong{font-size:29px}
+  .toolbar{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:8px;margin:18px 0}
+  .toolbar button,.toolbar input{min-width:0;width:100%;min-height:46px;padding:9px 8px;font-size:14px;text-align:center}
+  .toolbar #go-today{grid-column:1/-1}
+  .appointments{gap:12px}
+  .appointment{grid-template-columns:76px minmax(0,1fr);gap:12px;padding:16px 14px}
+  .appt-time{grid-column:1;font-size:24px}
+  .client{grid-column:2;min-width:0}
+  .appt-time small,.client small,.client a,.appt-services{font-size:14px;line-height:1.5}
+  .appt-services{grid-column:1/-1}
+  .status-select{grid-column:1;width:100%;min-height:44px;font-size:14px}
+  .icon-button{grid-column:2;justify-self:end;min-height:44px;padding:8px 4px;font-size:14px}
+  .empty{padding:48px 16px;font-size:14px}
+  .section-bar{flex-direction:column;align-items:stretch;gap:14px}
+  .section-bar p{font-size:14px;line-height:1.55}
+  .section-bar .primary{width:100%;min-height:46px;font-size:14px}
+  .service-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{min-width:720px;font-size:14px}
+  th,.tag,.table-actions button{font-size:14px}
+  dialog{max-height:calc(100dvh - 24px);overflow:auto}
+  #service-form{padding:28px 18px 22px}
+  #service-form h2{font-size:30px;padding-right:34px}
+  #service-form label,.login-card label{font-size:14px}
+  #service-form input,.login-card input{min-height:46px;font-size:16px}
+  #service-form .primary,.login-card button{min-height:46px;font-size:14px}
+  .form-row{grid-template-columns:1fr}
+  .login-card{padding:32px 22px}
+  .login-card>p,.login-card a,.error,.admin-toast{font-size:14px}
+}
+@media(max-width:370px){aside{grid-template-columns:42px minmax(0,1fr) auto;padding-inline:8px;gap:5px}.admin-brand{width:42px}.admin-brand>img{width:40px;height:40px}.nav-item,.logout{padding-inline:5px;font-size:14px}main h1{font-size:34px}}
