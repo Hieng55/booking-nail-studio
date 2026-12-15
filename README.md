@@ -58,7 +58,7 @@ Visual system sử dụng glassmorphism theo hướng tối giản: một app sh
 
 Mỗi khung 30 phút có thể nhận nhiều booking. Booking mới được lưu nguyên tử vào `data/bookings.json`, file `data/bookings.backup.json` giữ phiên bản gần nhất trước mỗi thay đổi, và thông báo được gửi qua Telegram.
 
-Admin có thể xem theo ngày, khoảng ngày hoặc tháng; lọc trạng thái/dịch vụ; tìm theo khách, điện thoại, email hoặc mã booking; xuất CSV; nhập giá cuối cùng; cập nhật trạng thái; xóa lịch và quản lý dịch vụ.
+Admin được tách thành ba trang: `admin.html` xem lịch gọn theo ngày/tuần/tháng, `admin-bookings.html` tìm kiếm–lọc–xuất CSV và xử lý booking, `admin-services.html` quản lý dịch vụ.
 
 ## Lưu ý vận hành
 

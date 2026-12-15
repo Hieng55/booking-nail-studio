@@ -66,3 +66,7 @@
 
 /* Keep operational text readable on every screen size. */
 .login-card>p,.eyebrow,.login-card label,#service-form label,.login-card button,.primary,.login-card a,.error,.admin-brand small,.nav-item,.logout,.today,.stats small,.appt-time small,.client small,.client a,.appt-services,.status-select,.icon-button,.empty,.section-bar p,table,th,.tag,.table-actions button,.admin-toast,.appointment-filters input,.appointment-filters select,.appointment-filters button,.toolbar select,.period-dates span,.appointment-date span,.status-badge,.client-info a,.client-info span,.appt-services>small,.status-control>span,.service-tags span,.appt-note,.final-price-control>span,.final-price-input{font-size:14px}
+
+/* Multi-page admin navigation */
+.nav-item{display:block;text-decoration:none}.calendar-home .toolbar{margin-top:0}.calendar-appointments .appointment{min-height:0}.calendar-appointments .appointment-day{margin-bottom:4px}
+@media(max-width:600px){aside nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-item{padding-inline:4px}.logout{width:46px;padding-inline:2px;font-size:0}.logout:before{content:"Exit";font-size:14px}}

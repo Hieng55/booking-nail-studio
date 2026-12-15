@@ -1,40 +1,374 @@
 (() => {
   'use strict';
-  const API='api.php'; let token=sessionStorage.getItem('royal_admin')||''; let services=[]; let currentBookings=[]; let currentDate=''; let currentEndDate=''; let periodMode='day'; let statusFilter='all'; let serviceFilter='all'; let searchTerm='';
-  const $=s=>document.querySelector(s), escapeHtml=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-  const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  async function api(action, options={}) { const res=await fetch(`${API}${options.method?'':`?action=${action}${options.query||''}`}`,{...options,headers:{'Content-Type':'application/json','X-Admin-Token':token,...options.headers}}); const raw=await res.text(); let data; try{data=JSON.parse(raw)}catch(error){console.error('Admin API returned a non-JSON response.',error);throw new Error('The server is unavailable. Please check the cPanel PHP setup.')} if(res.status===401){logout(false);throw new Error('Session expired.')} if(!res.ok)throw new Error(data.message||'The request could not be completed.'); return data; }
-  function toast(msg,icon='success'){if(window.Swal){window.Swal.fire({toast:true,position:'top-end',icon,title:msg,showConfirmButton:false,timer:2400,timerProgressBar:true});return}const el=$('#admin-toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
-  async function confirmAction(title,text){if(!window.Swal)return confirm(text);const result=await window.Swal.fire({icon:'warning',title,text,showCancelButton:true,confirmButtonText:'Delete',cancelButtonText:'Cancel',confirmButtonColor:'#b94b45',cancelButtonColor:'#75695f',reverseButtons:true});return result.isConfirmed}
-  async function login(e){e.preventDefault();$('#login-error').textContent='';try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',password:e.target.password.value})});const raw=await res.text();let data;try{data=JSON.parse(raw)}catch(error){console.error('Login API returned a non-JSON response.',error);throw new Error('The server is unavailable. Please check the cPanel PHP setup.')}if(!res.ok)throw new Error(data.message||'Incorrect password');token=data.token;sessionStorage.setItem('royal_admin',token);showAdmin()}catch(err){$('#login-error').textContent=err.message||'Unable to sign in right now.'}}
-  function logout(notifyServer=true){const logoutToken=token;if(notifyServer&&logoutToken)fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':logoutToken},body:JSON.stringify({action:'logout'})}).catch(()=>{});token='';sessionStorage.removeItem('royal_admin');$('#admin-shell').classList.remove('active');$('#login-screen').style.display='grid'}
-  async function showAdmin(){try{await api('verify');$('#login-screen').style.display='none';$('#admin-shell').classList.add('active');setDate(new Date());loadServices()}catch(_){logout()}}
-  const dateValue=v=>new Date(`${v.length===7?`${v}-01`:v}T12:00:00`);
-  function weekStart(d){const start=new Date(d);start.setDate(start.getDate()-((start.getDay()+6)%7));return start}
-  function setDate(d){const value=localDate(d);currentDate=periodMode==='month'?value.slice(0,7):value;const range=periodMode==='range',dateInput=$('#admin-date'),endInput=$('#admin-end-date');dateInput.type=periodMode==='month'?'month':'date';dateInput.value=currentDate;endInput.hidden=!range;$('#range-separator').hidden=!range;$('#appointment-toolbar').classList.toggle('range-mode',range);if(range){if(!currentEndDate||currentEndDate<currentDate){const end=new Date(d);end.setDate(end.getDate()+6);currentEndDate=localDate(end)}endInput.value=currentEndDate}$('#go-today').textContent=periodMode==='month'?'This month':range?'This week':'Today';loadBookings()}
-  function changePeriod(mode){let base=dateValue(currentDate);periodMode=mode;if(mode==='range'){base=weekStart(base);const end=new Date(base);end.setDate(end.getDate()+6);currentEndDate=localDate(end)}setDate(base)}
-  function shiftPeriod(amount){const base=dateValue(currentDate);if(periodMode==='month')base.setMonth(base.getMonth()+amount);else if(periodMode==='range'){const end=dateValue(currentEndDate),length=Math.max(1,Math.round((end-base)/86400000)+1);base.setDate(base.getDate()+amount*length);end.setTime(base.getTime());end.setDate(end.getDate()+length-1);currentEndDate=localDate(end)}else base.setDate(base.getDate()+amount);setDate(base)}
-  function goToCurrentPeriod(){if(periodMode!=='range'){setDate(new Date());return}const start=weekStart(new Date()),end=new Date(start);end.setDate(end.getDate()+6);currentEndDate=localDate(end);setDate(start)}
-  function openPeriodPicker(event){const input=event.currentTarget;if(typeof input.showPicker==='function'){try{input.showPicker()}catch(_){input.focus()}}else input.focus()}
-  function filteredBookings(){const query=searchTerm.toLowerCase();return currentBookings.filter(item=>{if(statusFilter!=='all'&&item.status!==statusFilter)return false;if(serviceFilter!=='all'&&!(item.services||[]).some(service=>String(service.id)===serviceFilter))return false;if(!query)return true;const haystack=[item.code,item.name,item.phone,item.email,item.note,...(item.services||[]).map(service=>service.name)].join(' ').toLowerCase();return haystack.includes(query)})}
-  function applyBookingFilter(){renderBookings(filteredBookings())}
-  function renderServiceFilter(){const select=$('#admin-service-filter'),selected=serviceFilter;select.innerHTML='<option value="all">All services</option>'+services.map(service=>`<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}</option>`).join('');select.value=services.some(service=>String(service.id)===selected)?selected:'all';serviceFilter=select.value}
-  function exportBookings(){const items=filteredBookings();if(!items.length){toast('No appointments to export.','warning');return}const quote=value=>{let cell=String(value??'');if(/^[\s]*[=+\-@]/.test(cell))cell=`'${cell}`;return`"${cell.replace(/"/g,'""')}"`},headers=['Date','Time','Code','Name','Phone','Email','Services','Status','Estimated total','Final total','Note'],rows=items.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||'')).map(item=>[item.date,item.time,item.code,item.name,item.phone,item.email,(item.services||[]).map(service=>service.name).join(' | '),item.status,item.total??'Contact us',item.finalTotal??'',item.note]);const csv='\uFEFF'+[headers,...rows].map(row=>row.map(quote).join(',')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=`appointments-${currentDate}${periodMode==='range'?`-to-${currentEndDate}`:''}.csv`;link.click();URL.revokeObjectURL(url)}
-  async function loadBookings(){try{const query=periodMode==='month'?`&month=${currentDate}`:periodMode==='range'?`&from=${currentDate}&to=${currentEndDate}`:`&date=${currentDate}`;const data=await api('bookings',{query});currentBookings=data.bookings||[];applyBookingFilter()}catch(err){$('#appointments').innerHTML=`<p class="empty">${escapeHtml(err.message)}</p>`}}
-  const bookingCard=b=>{const status=String(b.status||'pending'),statusLabel=status[0].toUpperCase()+status.slice(1),initial=String(b.name||'?').trim().charAt(0).toUpperCase(),priceHint=b.total===null||b.total===undefined?'Enter price':`Est. $${b.total}`;return`<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(b.time)}</strong><small>#${escapeHtml(b.code)}</small></div><span class="status-badge ${escapeHtml(status)}">${escapeHtml(statusLabel)}</span></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(b.name)}</strong>${b.email?`<a href="mailto:${escapeHtml(b.email)}">${escapeHtml(b.email)}</a>`:'<span>No email provided</span>'}<a href="tel:${escapeHtml(b.phone)}">${escapeHtml(b.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(b.services||[]).map(s=>`<span>${escapeHtml(s.name)}</span>`).join('')}</div>${b.note?`<p class="appt-note">“${escapeHtml(b.note)}”</p>`:''}</div><div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(b.id)}">${['pending','confirmed','completed','cancelled'].map(s=>`<option value="${s}" ${s===status?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></label><label class="final-price-control"><span>Final price</span><input class="final-price-input" data-id="${escapeHtml(b.id)}" type="number" min="0" step="0.01" value="${b.finalTotal===null||b.finalTotal===undefined?'':escapeHtml(b.finalTotal)}" placeholder="${escapeHtml(priceHint)}"></label><button class="icon-button delete-booking" data-id="${escapeHtml(b.id)}">Delete</button></div></article>`};
-  function formatBookingDate(value){return new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(new Date(`${value}T12:00:00`))}
-  function renderBookings(items){const active=currentBookings.filter(x=>x.status!=='cancelled'),pending=currentBookings.filter(x=>x.status==='pending'),revenue=active.reduce((n,x)=>n+Number(x.finalTotal??x.total??0),0),sorted=items.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''));$('#stat-count').textContent=active.length;$('#stat-pending').textContent=pending.length;$('#stat-revenue').textContent=`$${Math.round(revenue*100)/100}`;if(!sorted.length){const statusText=statusFilter==='all'?'':`${statusFilter} `;$('#appointments').innerHTML=`<p class="empty">No ${statusText}appointments for this ${periodMode==='month'?'month':periodMode==='range'?'date range':'day'}.</p>`}else if(periodMode!=='day'){const groups=sorted.reduce((all,item)=>{(all[item.date]||=[]).push(item);return all},{});$('#appointments').innerHTML=Object.entries(groups).map(([date,bookings])=>`<section class="appointment-day"><div class="appointment-date"><strong>${escapeHtml(formatBookingDate(date))}</strong><span>${bookings.length} appointment${bookings.length===1?'':'s'}</span></div><div class="appointment-list">${bookings.map(bookingCard).join('')}</div></section>`).join('')}else $('#appointments').innerHTML=sorted.map(bookingCard).join('');
-    document.querySelectorAll('.status-select').forEach(el=>el.addEventListener('change',()=>updateBooking(el.dataset.id,el.value)));document.querySelectorAll('.final-price-input').forEach(el=>el.addEventListener('change',()=>updateBookingPrice(el.dataset.id,el.value)));document.querySelectorAll('.delete-booking').forEach(el=>el.addEventListener('click',()=>deleteBooking(el.dataset.id)))}
-  function formatTime(t){const [h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`}
-  async function updateBooking(id,status){try{await api('update_booking',{method:'POST',body:JSON.stringify({action:'update_booking',id,status})});toast('Appointment updated');loadBookings()}catch(e){toast(e.message)}}
-  async function updateBookingPrice(id,value){try{await api('update_booking_price',{method:'POST',body:JSON.stringify({action:'update_booking_price',id,finalTotal:value})});toast(value===''?'Final price cleared':'Final price saved');loadBookings()}catch(e){toast(e.message,'error')}}
-  async function deleteBooking(id){if(!await confirmAction('Delete appointment?','This appointment will be permanently deleted.'))return;try{await api('delete_booking',{method:'POST',body:JSON.stringify({action:'delete_booking',id})});toast('Appointment deleted');loadBookings()}catch(e){toast(e.message,'error')}}
-  async function loadServices(){try{const data=await api('admin_services');services=data.services||[];renderServices();renderServiceFilter()}catch(e){toast(e.message)}}
-  function renderServices(){const body=$('#service-table');body.innerHTML=services.map(s=>`<tr><td><strong>${escapeHtml(s.name)}</strong></td><td>${escapeHtml(s.category)}</td><td>${escapeHtml(s.priceLabel||`$${s.price}+`)}</td><td>${Number(s.duration)} min</td><td><span class="tag ${s.active===false?'off':''}">${s.active===false?'Hidden':'Active'}</span></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(s.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(s.id)}">Delete</button></td></tr>`).join('');document.querySelectorAll('.edit-service').forEach(b=>b.onclick=()=>openService(b.dataset.id));document.querySelectorAll('.delete-service').forEach(b=>b.onclick=()=>removeService(b.dataset.id));const cats=[...new Set(services.map(s=>s.category))];$('#categories').innerHTML=cats.map(c=>`<option value="${escapeHtml(c)}">`).join('')}
-  function openService(id=''){const form=$('#service-form');form.reset();form.elements.active.checked=true;$('#service-error').textContent='';if(id){const s=services.find(x=>String(x.id)===id);Object.entries(s).forEach(([k,v])=>{if(form.elements[k])form.elements[k].type==='checkbox'?form.elements[k].checked=v:form.elements[k].value=v??''});$('#dialog-title').textContent='Edit service'}else{$('#dialog-title').textContent='Add service';form.elements.id.value=''}$('#service-dialog').showModal()}
-  async function saveService(e){e.preventDefault();const f=e.target,payload={action:'save_service',id:f.elements.id.value,name:f.elements.name.value.trim(),category:f.elements.category.value.trim(),price:Number(f.elements.price.value),priceLabel:f.elements.priceLabel.value.trim(),duration:Number(f.elements.duration.value),active:f.elements.active.checked};try{await api('save_service',{method:'POST',body:JSON.stringify(payload)});$('#service-dialog').close();toast('Service saved');loadServices()}catch(err){$('#service-error').textContent=err.message}}
-  async function removeService(id){if(!await confirmAction('Delete service?','This service will be removed from the booking menu.'))return;try{await api('delete_service',{method:'POST',body:JSON.stringify({action:'delete_service',id})});toast('Service deleted');loadServices()}catch(e){toast(e.message,'error')}}
-  document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`${b.dataset.view}-view`));$('#view-title').textContent=b.dataset.view==='calendar'?'Appointments':'Services'});
-  $('#login-form').addEventListener('submit',login);$('#logout').onclick=()=>logout();$('#admin-period').onchange=e=>changePeriod(e.target.value);$('#admin-status-filter').onchange=e=>{statusFilter=e.target.value;applyBookingFilter()};$('#admin-service-filter').onchange=e=>{serviceFilter=e.target.value;applyBookingFilter()};$('#admin-search').oninput=e=>{searchTerm=e.target.value.trim();applyBookingFilter()};$('#export-bookings').onclick=exportBookings;$('#admin-date').onchange=e=>{currentDate=e.target.value;if(periodMode==='range'&&currentEndDate<currentDate){currentEndDate=currentDate;$('#admin-end-date').value=currentEndDate}loadBookings()};$('#admin-end-date').onchange=e=>{currentEndDate=e.target.value;if(currentEndDate<currentDate){currentEndDate=currentDate;e.target.value=currentEndDate;toast('End date cannot be before start date.','warning')}loadBookings()};['#admin-date','#admin-end-date'].forEach(selector=>{const input=$(selector);input.addEventListener('click',openPeriodPicker);input.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openPeriodPicker(event)}})});$('#prev-day').onclick=()=>shiftPeriod(-1);$('#next-day').onclick=()=>shiftPeriod(1);$('#go-today').onclick=goToCurrentPeriod;$('#add-service').onclick=()=>openService();$('.dialog-close').onclick=()=>$('#service-dialog').close();$('#service-form').addEventListener('submit',saveService);$('#today-label').textContent=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
-  if(token)showAdmin();
+
+  const API = 'api.php';
+  const PAGE = document.body.dataset.adminPage || 'calendar';
+  const $ = selector => document.querySelector(selector);
+  const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
+  const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+
+  let token = sessionStorage.getItem('royal_admin') || '';
+  let services = [];
+  let currentBookings = [];
+  let currentDate = '';
+  let currentEndDate = '';
+  let periodMode = $('#admin-period')?.value || 'day';
+  let statusFilter = 'all';
+  let serviceFilter = 'all';
+  let searchTerm = '';
+
+  async function api(action, options = {}) {
+    const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token, ...options.headers }
+    });
+    const raw = await response.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (error) {
+      console.error('Admin API returned a non-JSON response.', error);
+      throw new Error('The server is unavailable. Please check the cPanel PHP setup.');
+    }
+    if (response.status === 401) {
+      logout(false);
+      throw new Error('Session expired.');
+    }
+    if (!response.ok) throw new Error(data.message || 'The request could not be completed.');
+    return data;
+  }
+
+  function toast(message, icon = 'success') {
+    if (window.Swal) {
+      window.Swal.fire({ toast: true, position: 'top-end', icon, title: message, showConfirmButton: false, timer: 2400, timerProgressBar: true });
+      return;
+    }
+    const element = $('#admin-toast');
+    if (!element) return;
+    element.textContent = message;
+    element.classList.add('show');
+    setTimeout(() => element.classList.remove('show'), 2200);
+  }
+
+  async function confirmAction(title, text) {
+    if (!window.Swal) return confirm(text);
+    const result = await window.Swal.fire({ icon: 'warning', title, text, showCancelButton: true, confirmButtonText: 'Delete', cancelButtonText: 'Cancel', confirmButtonColor: '#b94b45', cancelButtonColor: '#75695f', reverseButtons: true });
+    return result.isConfirmed;
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    $('#login-error').textContent = '';
+    try {
+      const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', password: event.target.password.value }) });
+      const raw = await response.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (error) {
+        console.error('Login API returned a non-JSON response.', error);
+        throw new Error('The server is unavailable. Please check the cPanel PHP setup.');
+      }
+      if (!response.ok) throw new Error(data.message || 'Incorrect password');
+      token = data.token;
+      sessionStorage.setItem('royal_admin', token);
+      event.target.reset();
+      await showAdmin();
+    } catch (error) {
+      $('#login-error').textContent = error.message || 'Unable to sign in right now.';
+    }
+  }
+
+  function logout(notifyServer = true) {
+    const logoutToken = token;
+    if (notifyServer && logoutToken) {
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': logoutToken }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {});
+    }
+    token = '';
+    sessionStorage.removeItem('royal_admin');
+    $('#admin-shell')?.classList.remove('active');
+    if ($('#login-screen')) $('#login-screen').style.display = 'grid';
+  }
+
+  async function showAdmin() {
+    try {
+      await api('verify');
+      $('#login-screen').style.display = 'none';
+      $('#admin-shell').classList.add('active');
+      if (PAGE === 'services') await loadServices();
+      if (PAGE === 'calendar' || PAGE === 'bookings') {
+        setDate(new Date());
+        if (PAGE === 'bookings') loadServices();
+      }
+    } catch (_) {
+      logout(false);
+    }
+  }
+
+  const dateValue = value => new Date(`${value.length === 7 ? `${value}-01` : value}T12:00:00`);
+
+  function weekStart(date) {
+    const start = new Date(date);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    return start;
+  }
+
+  function setDate(date) {
+    const dateInput = $('#admin-date');
+    if (!dateInput) return;
+    const endInput = $('#admin-end-date');
+    const separator = $('#range-separator');
+    const toolbar = $('#appointment-toolbar');
+    const week = periodMode === 'week';
+    const selected = week ? weekStart(date) : new Date(date);
+
+    currentDate = periodMode === 'month' ? localDate(selected).slice(0, 7) : localDate(selected);
+    dateInput.type = periodMode === 'month' ? 'month' : 'date';
+    dateInput.value = currentDate;
+
+    if (week) {
+      const end = new Date(selected);
+      end.setDate(end.getDate() + 6);
+      currentEndDate = localDate(end);
+      endInput.value = currentEndDate;
+    } else {
+      currentEndDate = '';
+    }
+
+    endInput.hidden = !week;
+    separator.hidden = !week;
+    toolbar.classList.toggle('range-mode', week);
+    $('#go-today').textContent = periodMode === 'month' ? 'This month' : week ? 'This week' : 'Today';
+    loadBookings();
+  }
+
+  function changePeriod(mode) {
+    const base = currentDate ? dateValue(currentDate) : new Date();
+    periodMode = mode;
+    setDate(base);
+  }
+
+  function shiftPeriod(amount) {
+    const base = dateValue(currentDate);
+    if (periodMode === 'month') base.setMonth(base.getMonth() + amount);
+    else base.setDate(base.getDate() + amount * (periodMode === 'week' ? 7 : 1));
+    setDate(base);
+  }
+
+  function openPeriodPicker(event) {
+    const input = event.currentTarget;
+    if (typeof input.showPicker === 'function') {
+      try { input.showPicker(); } catch (_) { input.focus(); }
+    } else input.focus();
+  }
+
+  function filteredBookings() {
+    const query = searchTerm.toLowerCase();
+    return currentBookings.filter(item => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (serviceFilter !== 'all' && !(item.services || []).some(service => String(service.id) === serviceFilter)) return false;
+      if (!query) return true;
+      const haystack = [item.code, item.name, item.phone, item.email, item.note, ...(item.services || []).map(service => service.name)].join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+  }
+
+  function applyBookingFilter() {
+    renderBookings(PAGE === 'bookings' ? filteredBookings() : currentBookings);
+  }
+
+  function renderServiceFilter() {
+    const select = $('#admin-service-filter');
+    if (!select) return;
+    const selected = serviceFilter;
+    select.innerHTML = '<option value="all">All services</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}</option>`).join('');
+    select.value = services.some(service => String(service.id) === selected) ? selected : 'all';
+    serviceFilter = select.value;
+  }
+
+  function exportBookings() {
+    const items = filteredBookings();
+    if (!items.length) {
+      toast('No appointments to export.', 'warning');
+      return;
+    }
+    const quote = value => {
+      let cell = String(value ?? '');
+      if (/^[\s]*[=+\-@]/.test(cell)) cell = `'${cell}`;
+      return `"${cell.replace(/"/g, '""')}"`;
+    };
+    const headers = ['Date', 'Time', 'Code', 'Name', 'Phone', 'Email', 'Services', 'Status', 'Estimated total', 'Final total', 'Note'];
+    const rows = items.slice().sort(sortBookings).map(item => [item.date, item.time, item.code, item.name, item.phone, item.email, (item.services || []).map(service => service.name).join(' | '), item.status, item.total ?? 'Contact us', item.finalTotal ?? '', item.note]);
+    const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(quote).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `appointments-${currentDate}${periodMode === 'week' ? `-to-${currentEndDate}` : ''}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadBookings() {
+    if (!$('#appointments')) return;
+    try {
+      const query = periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
+      const data = await api('bookings', { query });
+      currentBookings = data.bookings || [];
+      applyBookingFilter();
+    } catch (error) {
+      $('#appointments').innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  const sortBookings = (first, second) => (first.date || '').localeCompare(second.date || '') || (first.time || '').localeCompare(second.time || '');
+
+  function bookingCard(booking) {
+    const status = String(booking.status || 'pending');
+    const statusLabel = status[0].toUpperCase() + status.slice(1);
+    const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
+    const priceHint = booking.total === null || booking.total === undefined ? 'Enter price' : `Est. $${booking.total}`;
+    const actions = PAGE === 'bookings' ? `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><label class="final-price-control"><span>Final price</span><input class="final-price-input" data-id="${escapeHtml(booking.id)}" type="number" min="0" step="0.01" value="${booking.finalTotal === null || booking.finalTotal === undefined ? '' : escapeHtml(booking.finalTotal)}" placeholder="${escapeHtml(priceHint)}"></label><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>` : '';
+    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div><span class="status-badge ${escapeHtml(status)}">${escapeHtml(statusLabel)}</span></div><div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><small>Services</small><div class="service-tags">${(booking.services || []).map(service => `<span>${escapeHtml(service.name)}</span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
+  }
+
+  function formatBookingDate(value) {
+    return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${value}T12:00:00`));
+  }
+
+  function renderBookings(items) {
+    const active = currentBookings.filter(item => item.status !== 'cancelled');
+    const pending = currentBookings.filter(item => item.status === 'pending');
+    const revenue = active.reduce((total, item) => total + Number(item.finalTotal ?? item.total ?? 0), 0);
+    const sorted = items.slice().sort(sortBookings);
+
+    if ($('#stat-count')) $('#stat-count').textContent = active.length;
+    if ($('#stat-pending')) $('#stat-pending').textContent = pending.length;
+    if ($('#stat-revenue')) $('#stat-revenue').textContent = `$${Math.round(revenue * 100) / 100}`;
+
+    if (!sorted.length) {
+      const statusText = PAGE === 'bookings' && statusFilter !== 'all' ? `${statusFilter} ` : '';
+      $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments for this ${periodMode}.</p>`;
+    } else if (periodMode !== 'day') {
+      const groups = sorted.reduce((all, item) => { if (!all[item.date]) all[item.date] = []; all[item.date].push(item); return all; }, {});
+      $('#appointments').innerHTML = Object.entries(groups).map(([date, bookings]) => `<section class="appointment-day"><div class="appointment-date"><strong>${escapeHtml(formatBookingDate(date))}</strong><span>${bookings.length} appointment${bookings.length === 1 ? '' : 's'}</span></div><div class="appointment-list">${bookings.map(bookingCard).join('')}</div></section>`).join('');
+    } else {
+      $('#appointments').innerHTML = sorted.map(bookingCard).join('');
+    }
+
+    if (PAGE === 'bookings') {
+      document.querySelectorAll('.status-select').forEach(element => element.addEventListener('change', () => updateBooking(element.dataset.id, element.value)));
+      document.querySelectorAll('.final-price-input').forEach(element => element.addEventListener('change', () => updateBookingPrice(element.dataset.id, element.value)));
+      document.querySelectorAll('.delete-booking').forEach(element => element.addEventListener('click', () => deleteBooking(element.dataset.id)));
+    }
+  }
+
+  function formatTime(time) {
+    const [hour, minute] = time.split(':').map(Number);
+    return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
+  }
+
+  async function updateBooking(id, status) {
+    try {
+      await api('update_booking', { method: 'POST', body: JSON.stringify({ action: 'update_booking', id, status }) });
+      toast('Appointment updated');
+      loadBookings();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  async function updateBookingPrice(id, value) {
+    try {
+      await api('update_booking_price', { method: 'POST', body: JSON.stringify({ action: 'update_booking_price', id, finalTotal: value }) });
+      toast(value === '' ? 'Final price cleared' : 'Final price saved');
+      loadBookings();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  async function deleteBooking(id) {
+    if (!await confirmAction('Delete appointment?', 'This appointment will be permanently deleted.')) return;
+    try {
+      await api('delete_booking', { method: 'POST', body: JSON.stringify({ action: 'delete_booking', id }) });
+      toast('Appointment deleted');
+      loadBookings();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  async function loadServices() {
+    try {
+      const data = await api('admin_services');
+      services = data.services || [];
+      if ($('#service-table')) renderServices();
+      renderServiceFilter();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  function renderServices() {
+    const body = $('#service-table');
+    body.innerHTML = services.map(service => `<tr><td><strong>${escapeHtml(service.name)}</strong></td><td>${escapeHtml(service.category)}</td><td>${escapeHtml(service.priceLabel || `$${service.price}+`)}</td><td>${Number(service.duration)} min</td><td><span class="tag ${service.active === false ? 'off' : ''}">${service.active === false ? 'Hidden' : 'Active'}</span></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(service.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(service.id)}">Delete</button></td></tr>`).join('');
+    document.querySelectorAll('.edit-service').forEach(button => button.onclick = () => openService(button.dataset.id));
+    document.querySelectorAll('.delete-service').forEach(button => button.onclick = () => removeService(button.dataset.id));
+    $('#categories').innerHTML = [...new Set(services.map(service => service.category))].map(category => `<option value="${escapeHtml(category)}">`).join('');
+  }
+
+  function openService(id = '') {
+    const form = $('#service-form');
+    form.reset();
+    form.elements.active.checked = true;
+    $('#service-error').textContent = '';
+    if (id) {
+      const service = services.find(item => String(item.id) === id);
+      Object.entries(service).forEach(([key, value]) => {
+        if (form.elements[key]) form.elements[key].type === 'checkbox' ? form.elements[key].checked = value : form.elements[key].value = value ?? '';
+      });
+      $('#dialog-title').textContent = 'Edit service';
+    } else {
+      $('#dialog-title').textContent = 'Add service';
+      form.elements.id.value = '';
+    }
+    $('#service-dialog').showModal();
+  }
+
+  async function saveService(event) {
+    event.preventDefault();
+    const form = event.target;
+    const payload = { action: 'save_service', id: form.elements.id.value, name: form.elements.name.value.trim(), category: form.elements.category.value.trim(), price: Number(form.elements.price.value), priceLabel: form.elements.priceLabel.value.trim(), duration: Number(form.elements.duration.value), active: form.elements.active.checked };
+    try {
+      await api('save_service', { method: 'POST', body: JSON.stringify(payload) });
+      $('#service-dialog').close();
+      toast('Service saved');
+      loadServices();
+    } catch (error) { $('#service-error').textContent = error.message; }
+  }
+
+  async function removeService(id) {
+    if (!await confirmAction('Delete service?', 'This service will be removed from the booking menu.')) return;
+    try {
+      await api('delete_service', { method: 'POST', body: JSON.stringify({ action: 'delete_service', id }) });
+      toast('Service deleted');
+      loadServices();
+    } catch (error) { toast(error.message, 'error'); }
+  }
+
+  $('#login-form')?.addEventListener('submit', login);
+  if ($('#logout')) $('#logout').onclick = () => logout();
+  if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
+  if ($('#admin-status-filter')) $('#admin-status-filter').onchange = event => { statusFilter = event.target.value; applyBookingFilter(); };
+  if ($('#admin-service-filter')) $('#admin-service-filter').onchange = event => { serviceFilter = event.target.value; applyBookingFilter(); };
+  if ($('#admin-search')) $('#admin-search').oninput = event => { searchTerm = event.target.value.trim(); applyBookingFilter(); };
+  if ($('#export-bookings')) $('#export-bookings').onclick = exportBookings;
+  if ($('#admin-date')) {
+    $('#admin-date').onchange = event => setDate(dateValue(event.target.value));
+    $('#admin-date').addEventListener('click', openPeriodPicker);
+    $('#admin-date').addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPeriodPicker(event); }
+    });
+  }
+  if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
+  if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
+  if ($('#go-today')) $('#go-today').onclick = () => setDate(new Date());
+  if ($('#add-service')) $('#add-service').onclick = () => openService();
+  if ($('.dialog-close')) $('.dialog-close').onclick = () => $('#service-dialog').close();
+  $('#service-form')?.addEventListener('submit', saveService);
+  if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
+
+  if (token) showAdmin();
 })();
