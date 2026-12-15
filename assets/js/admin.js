@@ -7,6 +7,7 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DEFAULT_LOGO = 'assets/images/nail-studio-logo.png';
 
   let token = sessionStorage.getItem('royal_admin') || '';
   let services = [];
@@ -36,6 +37,19 @@
     }
     if (!response.ok) throw new Error(data.message || 'The request could not be completed.');
     return data;
+  }
+
+  function applyAdminBranding(settings = {}) {
+    const logoUrl = settings.logoUrl || DEFAULT_LOGO;
+    document.querySelectorAll('.admin-logo, .admin-brand img').forEach(image => { image.src = logoUrl; });
+    if ($('#logo-preview')) $('#logo-preview').src = logoUrl;
+  }
+
+  async function loadPublicBranding() {
+    try {
+      const response = await fetch(`${API}?action=settings`, { headers: { Accept: 'application/json' } });
+      if (response.ok) applyAdminBranding((await response.json()).settings || {});
+    } catch (_) {}
   }
 
   function toast(message, icon = 'success') {
@@ -448,6 +462,7 @@
     try {
       const data = await api('admin_settings');
       const form = $('#settings-form');
+      applyAdminBranding(data.settings);
       form.elements.businessName.value = data.settings.businessName || '';
       form.elements.phone.value = data.settings.phone || '';
       form.elements.address.value = data.settings.address || '';
@@ -464,6 +479,17 @@
     $('#settings-error').textContent = '';
     try {
       await api('save_settings', { method: 'POST', body: JSON.stringify(payload) });
+      const logo = form.elements.logo.files[0];
+      if (logo) {
+        const upload = new FormData();
+        upload.append('logo', logo);
+        const response = await fetch(`${API}?action=upload_logo`, { method: 'POST', headers: { 'X-Admin-Token': token }, body: upload });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) { logout(false); throw new Error('Session expired.'); }
+        if (!response.ok) throw new Error(data.message || 'Unable to upload the logo.');
+        applyAdminBranding({ logoUrl: data.logoUrl });
+        form.elements.logo.value = '';
+      }
       toast('Settings saved');
     } catch (error) { $('#settings-error').textContent = error.message; }
   }
@@ -516,7 +542,19 @@
   $('#service-form')?.addEventListener('submit', saveService);
   $('#category-form')?.addEventListener('submit', saveCategory);
   $('#settings-form')?.addEventListener('submit', saveSettings);
+  if ($('#logo-file')) $('#logo-file').onchange = event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024) {
+      event.target.value = '';
+      $('#settings-error').textContent = 'Choose a PNG, JPG or WebP image smaller than 3 MB.';
+      return;
+    }
+    $('#settings-error').textContent = '';
+    $('#logo-preview').src = URL.createObjectURL(file);
+  };
   if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
+  loadPublicBranding();
   if (token) showAdmin();
 })();

@@ -2,6 +2,7 @@
   "businessName": "Royal Nails & Spa",
   "phone": "(401) 383-2387",
   "address": "1450 Atwood Avenue, Suite 9, Johnston, RI 02919",
+  "logoUrl": "assets/images/nail-studio-logo.png",
   "hours": {
     "0": { "open": false, "start": "10:00", "end": "19:00" },
     "1": { "open": true, "start": "10:00", "end": "19:00" },
