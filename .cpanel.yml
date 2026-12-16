@@ -3,7 +3,7 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/nailstud/public_html/
     - /bin/mkdir -p $DEPLOYPATH
-    - /bin/cp index.html admin.html admin-services.html admin-settings.html admin-data.html api.php manifest.webmanifest sw.js .htaccess $DEPLOYPATH
+    - /bin/cp index.html admin.html admin-services.html admin-settings.html admin-data.html api.php booking-store.php manifest.webmanifest sw.js .htaccess $DEPLOYPATH
     - /bin/rm -f ${DEPLOYPATH}admin-bookings.html
     - /bin/cp -R assets $DEPLOYPATH
     - /bin/mkdir -p ${DEPLOYPATH}data

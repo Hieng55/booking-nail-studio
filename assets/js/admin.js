@@ -609,7 +609,8 @@
       $('#data-services').textContent = `${data.activeServiceCount} / ${data.serviceCount}`;
       $('#data-size').textContent = formatBytes(data.dataBytes);
       $('#booking-storage-percent').textContent = `${Number(storage.usedPercent).toFixed(2)}%`;
-      $('#booking-storage-detail').textContent = `${formatBytes(storage.bytes)} used of the ${formatBytes(storage.limitBytes)} safe operating capacity.`;
+      const storageName = storage.mode === 'mysql' ? 'MySQL booking database' : 'JSON booking file';
+      $('#booking-storage-detail').textContent = `${storageName}: ${formatBytes(storage.bytes)} used of the configured ${formatBytes(storage.limitBytes)} safe operating capacity.`;
       const bar = $('#booking-storage-progress');
       bar.style.width = `${Math.min(100, Number(storage.usedPercent))}%`;
       const card = $('#booking-storage-card');

@@ -5,3 +5,5 @@ data/login_attempts.json
 data/booking_rate.json
 data/recovery_rate.json
 data/bookings.version
+data/bookings.pre-mysql.json
+data/mysql-schema.ready

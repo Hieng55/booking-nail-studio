@@ -11,6 +11,18 @@ return [
     'login_lockout_seconds' => 900,
     'booking_max_submissions' => 5,
     'booking_rate_window' => 600,
-    // Warning capacity for bookings.json. JSON is decoded into PHP memory, so keep this well below the hosting disk quota.
+    // Use "mysql" in production after creating a database and user in cPanel.
+    // Keep "json" only for local development or rollback.
+    'booking_storage' => 'json',
+    'database' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => 'CPANEL_USER_DATABASE_NAME',
+        'user' => 'CPANEL_USER_DATABASE_USER',
+        'password' => 'REPLACE_WITH_DATABASE_PASSWORD',
+        'charset' => 'utf8mb4',
+    ],
+    // Safe-capacity indicators shown in Admin. These do not change the cPanel quota.
     'booking_json_soft_limit_mb' => 20,
+    'database_soft_limit_mb' => 1600,
 ];
