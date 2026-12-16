@@ -1,4 +1,4 @@
-# Royal Nails & Spa — Booking website
+# Nail Studio — Booking website
 
 Website booking không dùng hình ảnh, thiết kế theo menu màu kem/vàng champagne. Frontend dùng HTML, CSS và JavaScript; một API PHP nhỏ lưu lịch và bảo vệ Telegram Bot Token trên cPanel.
 

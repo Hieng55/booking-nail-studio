@@ -558,6 +558,7 @@
       form.elements.businessName.value = data.settings.businessName || '';
       form.elements.phone.value = data.settings.phone || '';
       form.elements.address.value = data.settings.address || '';
+      form.elements.mapUrl.value = data.settings.mapUrl || '';
       renderHours(data.settings.hours || {});
       specialClosures = Array.isArray(data.settings.specialClosures) ? data.settings.specialClosures : [];
       renderSpecialClosures();
@@ -569,7 +570,7 @@
     const form = event.target;
     const hours = {};
     WEEKDAYS.forEach((_, index) => { hours[String(index)] = { open: form.elements[`dayOpen${index}`].checked, start: form.elements[`dayStart${index}`].value, end: form.elements[`dayEnd${index}`].value }; });
-    const payload = { action: 'save_settings', businessName: form.elements.businessName.value.trim(), phone: form.elements.phone.value.trim(), address: form.elements.address.value.trim(), hours, specialClosures };
+    const payload = { action: 'save_settings', businessName: form.elements.businessName.value.trim(), phone: form.elements.phone.value.trim(), address: form.elements.address.value.trim(), mapUrl: form.elements.mapUrl.value.trim(), hours, specialClosures };
     $('#settings-error').textContent = '';
     try {
       await api('save_settings', { method: 'POST', body: JSON.stringify(payload) });

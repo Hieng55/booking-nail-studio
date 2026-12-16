@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /bookings
+Disallow: /api.php
+Disallow: /data/
+
+Sitemap: https://nailstudiojohnston.com/sitemap.xml

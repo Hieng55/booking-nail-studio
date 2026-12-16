@@ -1,7 +1,7 @@
 {
-  "name": "Royal Nails & Spa Booking",
-  "short_name": "Royal Nails",
-  "description": "Book and manage your Royal Nails & Spa appointment.",
+  "name": "Nail Studio Booking",
+  "short_name": "Nail Studio",
+  "description": "Book and manage your Nail Studio appointment.",
   "start_url": "/bookings",
   "scope": "./",
   "display": "standalone",
