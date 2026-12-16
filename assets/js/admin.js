@@ -371,7 +371,8 @@
     const selectedIds = new Set((booking.services || []).map(service => String(service.id)));
     const options = services.slice();
     (booking.services || []).forEach(service => { if (!options.some(option => String(option.id) === String(service.id))) options.push(service); });
-    $('#booking-service-options').innerHTML = options.map(service => `<label class="booking-service-choice"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${selectedIds.has(String(service.id)) ? 'checked' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(servicePrice(service))}</small></span></label>`).join('');
+    const serviceGroups = options.reduce((groups, service) => { const category = String(service.category || 'Archived / Other Services'); if (!groups.has(category)) groups.set(category, []); groups.get(category).push(service); return groups; }, new Map());
+    $('#booking-service-options').innerHTML = [...serviceGroups].map(([category, categoryServices]) => `<section class="booking-service-category"><h3><span>${escapeHtml(category)}</span><small>${categoryServices.length}</small></h3><div>${categoryServices.map(service => `<label class="booking-service-choice"><input type="checkbox" name="serviceIds" value="${escapeHtml(service.id)}" ${selectedIds.has(String(service.id)) ? 'checked' : ''}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(servicePrice(service))}</small></span></label>`).join('')}</div></section>`).join('');
     $('#booking-error').textContent = '';
     $('#booking-dialog').showModal();
   }
