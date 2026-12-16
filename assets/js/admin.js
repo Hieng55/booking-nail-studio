@@ -17,9 +17,12 @@
   let currentEndDate = '';
   let periodMode = $('#admin-period')?.value || 'day';
   let statusFilter = 'all';
+  let searchFilter = '';
+  let searchTimer = 0;
   let specialClosures = [];
   let bookingsVersion = '';
   let bookingsLoading = false;
+  let bookingsReloadPending = false;
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -226,10 +229,12 @@
   }
 
   async function loadBookings() {
-    if (!$('#appointments') || bookingsLoading) return;
+    if (!$('#appointments')) return;
+    if (bookingsLoading) { bookingsReloadPending = true; return; }
     bookingsLoading = true;
+    bookingsReloadPending = false;
     try {
-      const query = periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
+      const query = searchFilter ? `&search=${encodeURIComponent(searchFilter)}` : periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
       const data = await api('bookings', { query });
       currentBookings = data.bookings || [];
       applyBookingFilter();
@@ -237,7 +242,7 @@
       if (stamp) stamp.textContent = `Last updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
     } catch (error) {
       $('#appointments').innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
-    } finally { bookingsLoading = false; }
+    } finally { bookingsLoading = false; if (bookingsReloadPending) { bookingsReloadPending = false; loadBookings(); } }
   }
 
   async function pollBookingsVersion(force = false) {
@@ -292,10 +297,15 @@
     if ($('#stat-revenue')) $('#stat-revenue').textContent = `$${Math.round(revenue * 100) / 100}`;
 
     if (!sorted.length) {
+      if (searchFilter) {
+        const statusText = statusFilter !== 'all' ? `${statusFilter} ` : '';
+        $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments match “${escapeHtml(searchFilter)}”.</p>`;
+        return;
+      }
       const statusText = statusFilter !== 'all' ? `${statusFilter} ` : '';
       const periodLabel = periodMode === 'custom' ? 'date range' : periodMode;
       $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments for this ${periodLabel}.</p>`;
-    } else if (periodMode !== 'day') {
+    } else if (searchFilter || periodMode !== 'day') {
       const groups = sorted.reduce((all, item) => { if (!all[item.date]) all[item.date] = []; all[item.date].push(item); return all; }, {});
       $('#appointments').innerHTML = Object.entries(groups).map(([date, bookings]) => `<section class="appointment-day"><div class="appointment-date"><strong>${escapeHtml(formatBookingDate(date))}</strong><span>${bookings.length} appointment${bookings.length === 1 ? '' : 's'}</span></div><div class="appointment-list">${bookings.map(bookingCard).join('')}</div></section>`).join('');
     } else {
@@ -627,6 +637,8 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape') setAdminMenu(false); });
   if ($('#admin-period')) $('#admin-period').onchange = event => changePeriod(event.target.value);
   if ($('#calendar-status-filter')) $('#calendar-status-filter').onchange = event => { statusFilter = event.target.value; event.target.dataset.status = event.target.value; applyBookingFilter(); };
+  if ($('#booking-search')) $('#booking-search').addEventListener('input', event => { searchFilter = event.target.value.trim(); $('#clear-booking-search').hidden = !searchFilter; clearTimeout(searchTimer); searchTimer = setTimeout(loadBookings, 300); });
+  if ($('#clear-booking-search')) $('#clear-booking-search').onclick = () => { const input = $('#booking-search'); input.value = ''; searchFilter = ''; $('#clear-booking-search').hidden = true; clearTimeout(searchTimer); loadBookings(); input.focus(); };
   if ($('#admin-date')) {
     $('#admin-date').onchange = event => setDate(dateValue(event.target.value));
     $('#admin-date').addEventListener('click', openPeriodPicker);

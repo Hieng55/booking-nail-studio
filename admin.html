@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55">
-  <link rel="stylesheet" href="assets/css/admin.css?v=58">
+  <link rel="stylesheet" href="assets/css/admin.css?v=59">
 </head>
 <body data-admin-page="calendar">
   <section class="login-screen" id="login-screen">
@@ -37,7 +37,10 @@
           <button id="next-day" type="button" aria-label="Next period">→</button>
         </div>
         <div class="calendar-sync"><span id="calendar-last-updated">Loading appointments…</span><button id="refresh-calendar" type="button">Refresh</button></div>
-        <label class="calendar-status-filter"><span>Status</span><select id="calendar-status-filter" data-status="all" aria-label="Filter appointments by status"><option value="all" data-label="All">All (0)</option><option value="pending" data-label="Pending">Pending (0)</option><option value="confirmed" data-label="Confirmed">Confirmed (0)</option><option value="completed" data-label="Completed">Completed (0)</option><option value="cancelled" data-label="Cancelled">Cancelled (0)</option></select></label>
+        <div class="calendar-filters">
+          <div class="calendar-search"><label for="booking-search">Booking code or phone</label><div><input id="booking-search" type="search" inputmode="search" autocomplete="off" placeholder="#ABC123 or (401) 000-0000"><button id="clear-booking-search" type="button" hidden>Clear</button></div><small>Searches all appointment dates.</small></div>
+          <label class="calendar-status-filter"><span>Status</span><select id="calendar-status-filter" data-status="all" aria-label="Filter appointments by status"><option value="all" data-label="All">All (0)</option><option value="pending" data-label="Pending">Pending (0)</option><option value="confirmed" data-label="Confirmed">Confirmed (0)</option><option value="completed" data-label="Completed">Completed (0)</option><option value="cancelled" data-label="Cancelled">Cancelled (0)</option></select></label>
+        </div>
         <div class="appointments calendar-appointments" id="appointments"><p class="empty">Loading appointments…</p></div>
       </section>
     </main>
@@ -57,6 +60,6 @@
     </form>
   </dialog>
   <div class="admin-toast" id="admin-toast"></div>
-  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=59" defer></script>
+  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=60" defer></script>
 </body>
 </html>
