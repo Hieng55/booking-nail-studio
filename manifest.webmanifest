@@ -2,7 +2,7 @@
   "name": "Royal Nails & Spa Booking",
   "short_name": "Royal Nails",
   "description": "Book and manage your Royal Nails & Spa appointment.",
-  "start_url": "./index.html#/services",
+  "start_url": "/bookings",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -17,7 +17,7 @@
     {"src": "assets/icons/app-icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
   ],
   "shortcuts": [
-    {"name": "Choose services", "short_name": "Services", "url": "./index.html#/services"},
-    {"name": "View selection", "short_name": "Selected", "url": "./index.html#/selected"}
+    {"name": "Choose services", "short_name": "Services", "url": "/bookings"},
+    {"name": "View selection", "short_name": "Selected", "url": "/bookings#/selected"}
   ]
 }

@@ -1,5 +1,15 @@
 Options -Indexes
 AddType application/manifest+json .webmanifest
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{THE_REQUEST} \s/+index\.html(?:[?\s]) [NC]
+  RewriteRule ^index\.html$ /bookings [R=301,L,NE]
+  RewriteRule ^$ /bookings [R=301,L]
+  RewriteCond %{THE_REQUEST} \s/+bookings/[?\s] [NC]
+  RewriteRule ^bookings/$ /bookings [R=301,L]
+  RewriteRule ^bookings$ index.html [L]
+</IfModule>
 <FilesMatch "^(config\.php|config\.example\.php|.*\.json|.*\.ya?ml|.*\.bak|package-lock\.json|package\.json)$">
   Require all denied
 </FilesMatch>
