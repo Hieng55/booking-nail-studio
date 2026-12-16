@@ -308,6 +308,7 @@
     const revenue = active.reduce((total, item) => total + Number(item.finalTotal ?? item.total ?? 0), 0);
     const compact = periodMode === 'all' || Boolean(searchFilter);
     const sorted = compact ? items.slice() : items.slice().sort(sortBookings);
+    $('#appointments').classList.toggle('compact-list', compact);
 
     if (PAGE === 'calendar') updateCalendarStatusCounts();
 
