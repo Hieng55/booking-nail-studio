@@ -11,5 +11,6 @@
     "4": { "open": true, "start": "10:00", "end": "19:00" },
     "5": { "open": true, "start": "10:00", "end": "19:00" },
     "6": { "open": true, "start": "10:00", "end": "18:00" }
-  }
+  },
+  "specialClosures": []
 }

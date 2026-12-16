@@ -17,6 +17,9 @@
   let currentEndDate = '';
   let periodMode = $('#admin-period')?.value || 'day';
   let statusFilter = 'all';
+  let specialClosures = [];
+  let bookingsVersion = '';
+  let bookingsLoading = false;
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -112,6 +115,7 @@
       if (PAGE === 'services') { await loadCategories(); await loadServices(); }
       if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
+      if (PAGE === 'data') await loadDataStatus();
     } catch (_) {
       logout(false);
     }
@@ -205,15 +209,27 @@
   }
 
   async function loadBookings() {
-    if (!$('#appointments')) return;
+    if (!$('#appointments') || bookingsLoading) return;
+    bookingsLoading = true;
     try {
       const query = periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
       const data = await api('bookings', { query });
       currentBookings = data.bookings || [];
       applyBookingFilter();
+      const stamp = $('#calendar-last-updated');
+      if (stamp) stamp.textContent = `Last updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
     } catch (error) {
       $('#appointments').innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
-    }
+    } finally { bookingsLoading = false; }
+  }
+
+  async function pollBookingsVersion(force = false) {
+    if (PAGE !== 'calendar' || document.visibilityState !== 'visible' || document.querySelector('dialog[open]') || bookingsLoading) return;
+    try {
+      const data = await api('bookings_version');
+      if (force || (bookingsVersion && data.version !== bookingsVersion)) await loadBookings();
+      bookingsVersion = data.version || '';
+    } catch (_) {}
   }
 
   const sortBookings = (first, second) => (first.date || '').localeCompare(second.date || '') || (first.time || '').localeCompare(second.time || '');
@@ -234,8 +250,9 @@
     const status = String(booking.status || 'pending');
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
     const price = bookingPrice(booking);
-    const change = booking.changeRequest;
-    const changeNotice = change && !change.resolvedAt ? `<div class="customer-change"><strong>Customer requested a schedule change</strong><span>Previous: ${escapeHtml(formatBookingDate(change.previousDate))} at ${escapeHtml(formatTime(change.previousTime))}</span><span>Requested: ${escapeHtml(formatBookingDate(booking.date))} at ${escapeHtml(formatTime(booking.time))}</span></div>` : '';
+    const history = Array.isArray(booking.changeHistory) ? booking.changeHistory.filter(change => change.source === 'customer') : [];
+    const latestChange = history[history.length - 1];
+    const changeNotice = latestChange ? `<div class="customer-change"><strong>Customer updated this Pending appointment (${Number(booking.customerEditCount || history.length)}/3)</strong><span>Previous: ${escapeHtml(formatBookingDate(latestChange.from.date))} at ${escapeHtml(formatTime(latestChange.from.time))}</span><span>Current: ${escapeHtml(formatBookingDate(booking.date))} at ${escapeHtml(formatTime(booking.time))}</span><span>Services: ${(booking.services || []).map(service => escapeHtml(service.name)).join(', ')}</span></div>` : '';
     const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}" data-status="${escapeHtml(status)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
     return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div>${changeNotice}<div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span class="service-tag">${escapeHtml(service.name)}<b>${escapeHtml(servicePrice(service))}</b></span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
   }
@@ -342,10 +359,26 @@
 
   function renderServices() {
     const body = $('#service-table');
-    body.innerHTML = services.map(service => `<tr><td><strong>${escapeHtml(service.name)}</strong></td><td>${escapeHtml(service.category)}</td><td>${escapeHtml(service.priceLabel || `$${service.price}+`)}</td><td>${Number(service.duration)} min</td><td><span class="tag ${service.active === false ? 'off' : ''}">${service.active === false ? 'Hidden' : 'Active'}</span></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(service.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(service.id)}">Delete</button></td></tr>`).join('');
+    body.innerHTML = services.map(service => `<tr><td><strong>${escapeHtml(service.name)}</strong></td><td>${escapeHtml(service.category)}</td><td>${escapeHtml(service.priceLabel || `$${service.price}+`)}</td><td>${Number(service.duration)} min</td><td><label class="service-switch"><input class="toggle-service" type="checkbox" data-id="${escapeHtml(service.id)}" ${service.active === false ? '' : 'checked'}><span aria-hidden="true"></span><b>${service.active === false ? 'Hidden' : 'Active'}</b></label></td><td class="table-actions"><button class="edit-service" data-id="${escapeHtml(service.id)}">Edit</button><button class="delete-service" data-id="${escapeHtml(service.id)}">Delete</button></td></tr>`).join('');
+    document.querySelectorAll('.toggle-service').forEach(input => input.onchange = () => toggleService(input));
     document.querySelectorAll('.edit-service').forEach(button => button.onclick = () => openService(button.dataset.id));
     document.querySelectorAll('.delete-service').forEach(button => button.onclick = () => removeService(button.dataset.id));
     $('#service-category').innerHTML = '<option value="">Choose a category</option>' + categories.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+  }
+
+  async function toggleService(input) {
+    const active = input.checked;
+    input.disabled = true;
+    try {
+      await api('toggle_service', { method: 'POST', body: JSON.stringify({ action: 'toggle_service', id: input.dataset.id, active }) });
+      const service = services.find(item => String(item.id) === String(input.dataset.id));
+      if (service) service.active = active;
+      input.closest('.service-switch').querySelector('b').textContent = active ? 'Active' : 'Hidden';
+      toast(active ? 'Service is visible online' : 'Service hidden from online booking');
+    } catch (error) {
+      input.checked = !active;
+      toast(error.message, 'error');
+    } finally { input.disabled = false; }
   }
 
   async function loadCategories() {
@@ -460,6 +493,35 @@
     }));
   }
 
+  function renderSpecialClosures() {
+    const list = $('#special-closures-list');
+    if (!list) return;
+    list.innerHTML = specialClosures.length ? specialClosures.map((closure, index) => `<div class="closure-row"><div><strong>${escapeHtml(new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${closure.date}T12:00:00`)))}</strong><span>${escapeHtml(closure.note || 'Special closure')}</span></div><button type="button" data-index="${index}" aria-label="Remove closed date">Remove</button></div>`).join('') : '<p class="closure-empty">No special closed dates have been added.</p>';
+    list.querySelectorAll('button').forEach(button => button.onclick = () => { specialClosures.splice(Number(button.dataset.index), 1); renderSpecialClosures(); });
+  }
+
+  async function addSpecialClosure() {
+    const date = $('#closure-date')?.value;
+    const note = $('#closure-note')?.value.trim() || '';
+    if (!date) { $('#closure-error').textContent = 'Choose a date to close.'; return; }
+    if (specialClosures.some(item => item.date === date)) { $('#closure-error').textContent = 'This date is already closed.'; return; }
+    try {
+      const impact = await api('closure_impact', { query: `&date=${encodeURIComponent(date)}` });
+      if (impact.activeBookings > 0) {
+        const message = `${formatBookingDate(date)} currently has ${impact.activeBookings} active appointment${impact.activeBookings === 1 ? '' : 's'}. Closing this date only blocks new bookings. Please review and call these customers.`;
+        const accepted = window.Swal ? (await window.Swal.fire({ icon: 'warning', title: 'Appointments already exist', text: message, showCancelButton: true, confirmButtonText: 'Close date anyway', cancelButtonText: 'Cancel', confirmButtonColor: '#aa7d3e' })).isConfirmed : confirm(message);
+        if (!accepted) return;
+      }
+      specialClosures.push({ date, note });
+      specialClosures.sort((a, b) => a.date.localeCompare(b.date));
+      $('#closure-date').value = '';
+      $('#closure-note').value = '';
+      $('#closure-error').textContent = impact.activeBookings ? `${impact.activeBookings} existing appointment${impact.activeBookings === 1 ? '' : 's'} must be reviewed and contacted.` : '';
+      toast('Closed date added — press Save settings to apply it', 'info');
+      renderSpecialClosures();
+    } catch (error) { $('#closure-error').textContent = error.message; }
+  }
+
   async function loadSettings() {
     try {
       const data = await api('admin_settings');
@@ -469,6 +531,8 @@
       form.elements.phone.value = data.settings.phone || '';
       form.elements.address.value = data.settings.address || '';
       renderHours(data.settings.hours || {});
+      specialClosures = Array.isArray(data.settings.specialClosures) ? data.settings.specialClosures : [];
+      renderSpecialClosures();
     } catch (error) { toast(error.message, 'error'); }
   }
 
@@ -477,7 +541,7 @@
     const form = event.target;
     const hours = {};
     WEEKDAYS.forEach((_, index) => { hours[String(index)] = { open: form.elements[`dayOpen${index}`].checked, start: form.elements[`dayStart${index}`].value, end: form.elements[`dayEnd${index}`].value }; });
-    const payload = { action: 'save_settings', businessName: form.elements.businessName.value.trim(), phone: form.elements.phone.value.trim(), address: form.elements.address.value.trim(), hours };
+    const payload = { action: 'save_settings', businessName: form.elements.businessName.value.trim(), phone: form.elements.phone.value.trim(), address: form.elements.address.value.trim(), hours, specialClosures };
     $('#settings-error').textContent = '';
     try {
       await api('save_settings', { method: 'POST', body: JSON.stringify(payload) });
@@ -494,6 +558,36 @@
       }
       toast('Settings saved');
     } catch (error) { $('#settings-error').textContent = error.message; }
+  }
+
+  const formatBytes = bytes => {
+    const value = Number(bytes || 0);
+    if (value < 1024) return `${value} B`;
+    if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+    if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(2)} MB`;
+    return `${(value / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  };
+
+  async function loadDataStatus() {
+    const wrap = $('#data-status-content');
+    if (!wrap) return;
+    try {
+      const data = await api('data_status');
+      const disk = data.serverDisk;
+      $('#data-state').textContent = data.empty ? 'Empty' : 'Contains data';
+      $('#data-state').className = `data-state ${data.empty ? 'empty' : 'ready'}`;
+      $('#data-bookings').textContent = String(data.bookingCount);
+      $('#data-active-bookings').textContent = String(data.activeBookingCount);
+      $('#data-services').textContent = `${data.activeServiceCount} / ${data.serviceCount}`;
+      $('#data-size').textContent = formatBytes(data.dataBytes);
+      $('#disk-percent').textContent = disk ? `${disk.usedPercent}%` : 'Unavailable';
+      $('#disk-detail').textContent = disk ? `${formatBytes(disk.usedBytes)} used of ${formatBytes(disk.totalBytes)} on the server filesystem.` : 'This hosting environment does not expose disk capacity to PHP.';
+      const bar = $('#disk-progress');
+      bar.style.width = disk ? `${Math.min(100, disk.usedPercent)}%` : '0%';
+      bar.closest('.storage-meter').classList.toggle('unavailable', !disk);
+      $('#data-files').innerHTML = data.files.map(file => `<tr><td><strong>${escapeHtml(file.label)}</strong></td><td><span class="data-file-state ${file.exists ? 'ready' : 'missing'}">${file.exists ? 'Available' : 'Missing'}</span></td><td>${file.records}</td><td>${formatBytes(file.bytes)}</td><td>${file.updatedAt ? escapeHtml(new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(file.updatedAt))) : '—'}</td></tr>`).join('');
+      $('#data-updated').textContent = `Checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
+    } catch (error) { wrap.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`; }
   }
 
   function setAdminMenu(open) {
@@ -535,6 +629,8 @@
   }
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
+  if ($('#refresh-calendar')) $('#refresh-calendar').onclick = () => pollBookingsVersion(true);
+  if ($('#refresh-data')) $('#refresh-data').onclick = loadDataStatus;
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
@@ -544,6 +640,8 @@
   $('#service-form')?.addEventListener('submit', saveService);
   $('#category-form')?.addEventListener('submit', saveCategory);
   $('#settings-form')?.addEventListener('submit', saveSettings);
+  if ($('#add-special-closure')) $('#add-special-closure').onclick = addSpecialClosure;
+  if ($('#closure-date')) $('#closure-date').min = localDate(new Date());
   if ($('#logo-file')) $('#logo-file').onchange = event => {
     const file = event.target.files[0];
     if (!file) return;
@@ -559,4 +657,9 @@
 
   loadPublicBranding();
   if (token) showAdmin();
+  if (PAGE === 'calendar') {
+    setInterval(() => pollBookingsVersion(false), 45000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollBookingsVersion(false); });
+    window.addEventListener('focus', () => pollBookingsVersion(false));
+  }
 })();

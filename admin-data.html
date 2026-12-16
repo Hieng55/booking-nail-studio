@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+  <title>Data &amp; Storage — Royal Nails Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=56">
+</head>
+<body data-admin-page="data">
+  <section class="login-screen" id="login-screen"><form class="login-card" id="login-form"><img class="admin-logo" src="assets/images/nail-studio-logo.png" alt="Nail Studio"><p>Royal Nails &amp; Spa</p><h1>Staff access</h1><label>Password<input name="password" type="password" autocomplete="current-password" required autofocus></label><div class="error" id="login-error"></div><button type="submit">Sign in</button><a href="index.html">← Back to website</a></form></section>
+  <div class="admin-shell" id="admin-shell">
+    <aside><a class="admin-brand" href="index.html"><img src="assets/images/nail-studio-logo.png" alt=""><b>Nail Studio<small>Administration</small></b></a><button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-menu-panel"><span></span><span></span><span></span></button><div class="admin-menu-panel" id="admin-menu-panel"><nav aria-label="Admin navigation"><a class="nav-item" href="admin.html">Calendar</a><a class="nav-item" href="admin-services.html">Services</a><a class="nav-item" href="admin-settings.html">Salon Info</a><a class="nav-item active" href="admin-data.html" aria-current="page">Data &amp; Storage</a></nav><button id="logout" class="logout" type="button">Sign out</button></div></aside>
+    <main>
+      <header><div><p class="eyebrow">System transparency</p><h1>Data &amp; Storage</h1></div><div class="today" id="today-label"></div></header>
+      <section id="data-status-content" class="data-page">
+        <div class="data-page-head"><div><h2>Application data</h2><p>This website currently stores operational data in JSON files, not MySQL.</p></div><div><span id="data-updated">Checking…</span><button id="refresh-data" type="button">Refresh</button></div></div>
+        <div class="data-summary-grid">
+          <article><small>Booking database</small><strong class="data-state" id="data-state">Checking…</strong><span>Whether bookings.json contains records</span></article>
+          <article><small>Total bookings</small><strong id="data-bookings">—</strong><span><b id="data-active-bookings">—</b> pending or confirmed</span></article>
+          <article><small>Online services</small><strong id="data-services">—</strong><span>Active / total services</span></article>
+          <article><small>App data size</small><strong id="data-size">—</strong><span>JSON data and current backup</span></article>
+        </div>
+        <article class="storage-card"><div class="storage-card-head"><div><small>Server filesystem</small><strong id="disk-percent">—</strong></div><p id="disk-detail">Checking server disk capacity…</p></div><div class="storage-meter" aria-label="Server disk usage"><i id="disk-progress"></i></div><p class="storage-note">This percentage is the server filesystem reported to PHP. A cPanel account quota can differ; the app will never label an unavailable quota as database usage.</p></article>
+        <section class="data-files-card"><div><h2>Data files</h2><p>Availability, record count, size and last update for each operational file.</p></div><div class="data-table-wrap"><table><thead><tr><th>File purpose</th><th>Status</th><th>Records</th><th>Size</th><th>Last updated</th></tr></thead><tbody id="data-files"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+      </section>
+    </main>
+  </div>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=56" defer></script>
+</body>
+</html>
