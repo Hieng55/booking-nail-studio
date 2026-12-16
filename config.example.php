@@ -11,4 +11,6 @@ return [
     'login_lockout_seconds' => 900,
     'booking_max_submissions' => 5,
     'booking_rate_window' => 600,
+    // Warning capacity for bookings.json. JSON is decoded into PHP memory, so keep this well below the hosting disk quota.
+    'booking_json_soft_limit_mb' => 20,
 ];

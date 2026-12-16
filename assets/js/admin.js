@@ -109,12 +109,26 @@
     if ($('#login-screen')) $('#login-screen').style.display = 'grid';
   }
 
+  function renderDataHealthNotice(health) {
+    const existing = $('#admin-data-health-notice');
+    if (!health || health.state === 'healthy') { existing?.remove(); return; }
+    const main = document.querySelector('.admin-shell main');
+    if (!main) return;
+    const notice = existing || document.createElement('a');
+    notice.id = 'admin-data-health-notice';
+    notice.className = `admin-data-health-notice ${health.state}`;
+    notice.href = 'admin-data.html';
+    notice.innerHTML = `<strong>Booking data ${health.state === 'critical' ? 'needs attention' : 'is growing'}</strong><span>${Number(health.usedPercent).toFixed(2)}% of the ${Number(health.limitMb)} MB safe JSON limit is in use. Review Data &amp; Storage.</span>`;
+    if (!existing) main.querySelector('header')?.insertAdjacentElement('afterend', notice);
+  }
+
   async function showAdmin() {
     try {
-      await api('verify');
+      const verification = await api('verify');
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       document.documentElement.classList.remove('admin-session-pending');
+      renderDataHealthNotice(verification.dataHealth);
       if (PAGE === 'services') { await loadCategories(); await loadServices(); }
       if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
@@ -230,6 +244,7 @@
     if (PAGE !== 'calendar' || document.visibilityState !== 'visible' || document.querySelector('dialog[open]') || bookingsLoading) return;
     try {
       const data = await api('bookings_version');
+      renderDataHealthNotice(data.dataHealth);
       if (force || (bookingsVersion && data.version !== bookingsVersion)) await loadBookings();
       bookingsVersion = data.version || '';
     } catch (_) {}
@@ -576,18 +591,21 @@
     if (!wrap) return;
     try {
       const data = await api('data_status');
-      const disk = data.serverDisk;
+      const storage = data.bookingStorage;
       $('#data-state').textContent = data.empty ? 'Empty' : 'Contains data';
       $('#data-state').className = `data-state ${data.empty ? 'empty' : 'ready'}`;
       $('#data-bookings').textContent = String(data.bookingCount);
       $('#data-active-bookings').textContent = String(data.activeBookingCount);
       $('#data-services').textContent = `${data.activeServiceCount} / ${data.serviceCount}`;
       $('#data-size').textContent = formatBytes(data.dataBytes);
-      $('#disk-percent').textContent = disk ? `${disk.usedPercent}%` : 'Unavailable';
-      $('#disk-detail').textContent = disk ? `${formatBytes(disk.usedBytes)} used of ${formatBytes(disk.totalBytes)} on the server filesystem.` : 'This hosting environment does not expose disk capacity to PHP.';
-      const bar = $('#disk-progress');
-      bar.style.width = disk ? `${Math.min(100, disk.usedPercent)}%` : '0%';
-      bar.closest('.storage-meter').classList.toggle('unavailable', !disk);
+      $('#booking-storage-percent').textContent = `${Number(storage.usedPercent).toFixed(2)}%`;
+      $('#booking-storage-detail').textContent = `${formatBytes(storage.bytes)} used of the ${formatBytes(storage.limitBytes)} safe operating limit.`;
+      const bar = $('#booking-storage-progress');
+      bar.style.width = `${Math.min(100, Number(storage.usedPercent))}%`;
+      const card = $('#booking-storage-card');
+      card.classList.remove('healthy', 'warning', 'critical');
+      card.classList.add(storage.state);
+      renderDataHealthNotice(storage);
       $('#data-files').innerHTML = data.files.map(file => `<tr><td><strong>${escapeHtml(file.label)}</strong></td><td><span class="data-file-state ${file.exists ? 'ready' : 'missing'}">${file.exists ? 'Available' : 'Missing'}</span></td><td>${file.records}</td><td>${formatBytes(file.bytes)}</td><td>${file.updatedAt ? escapeHtml(new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(file.updatedAt))) : '—'}</td></tr>`).join('');
       $('#data-updated').textContent = `Checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
     } catch (error) { wrap.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`; }

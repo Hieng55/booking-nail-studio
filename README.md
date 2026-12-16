@@ -58,7 +58,9 @@ Visual system sử dụng glassmorphism theo hướng tối giản: một app sh
 
 Mỗi khung 30 phút có thể nhận nhiều booking. Booking mới được lưu nguyên tử vào `data/bookings.json`, file `data/bookings.backup.json` giữ phiên bản gần nhất trước mỗi thay đổi, và thông báo được gửi qua Telegram.
 
-Admin gồm `admin.html` để xem và xử lý lịch, `admin-services.html` để quản lý category/dịch vụ và bật tắt dịch vụ trực tuyến, `admin-settings.html` để cập nhật thông tin liên hệ, giờ mở cửa và ngày nghỉ đột xuất, cùng `admin-data.html` để kiểm tra trạng thái file dữ liệu, backup và dung lượng ổ đĩa server. Website khách và API đặt lịch đọc trực tiếp `data/settings.json`, nên ngày đóng cửa và khung giờ đặt lịch thay đổi ngay sau khi lưu.
+Admin gồm `admin.html` để xem và xử lý lịch, `admin-services.html` để quản lý category/dịch vụ và bật tắt dịch vụ trực tuyến, `admin-settings.html` để cập nhật thông tin liên hệ, giờ mở cửa và ngày nghỉ đột xuất, cùng `admin-data.html` để kiểm tra trạng thái file dữ liệu, backup và dung lượng database booking. Website khách và API đặt lịch đọc trực tiếp `data/settings.json`, nên ngày đóng cửa và khung giờ đặt lịch thay đổi ngay sau khi lưu.
+
+Trang Data & Storage đo dung lượng `data/bookings.json` theo ngưỡng vận hành JSON an toàn, mặc định 20 MB. Có thể đổi ngưỡng bằng `booking_json_soft_limit_mb` trong `config.php`; Admin cảnh báo từ 70% và chuyển sang mức nghiêm trọng từ 90%. Đây là ngưỡng vận hành của ứng dụng, không phải quota ổ đĩa cPanel.
 
 ## Lưu ý vận hành
 
