@@ -287,6 +287,12 @@ function bookingStoreBulkDeletePreview(string $from, string $to, array $statuses
     return['total'=>array_sum($counts),'byStatus'=>$counts,'from'=>$from,'to'=>$to,'statuses'=>array_values($statuses)];
 }
 
+function bookingStoreDateBounds(): array
+{
+    if(!bookingStoreIsMysql()){$dates=[];foreach(readJson(BOOKINGS_FILE)as$booking){$date=(string)($booking['date']??'');if($date!=='')$dates[]=$date;}sort($dates);return['total'=>count($dates),'minDate'=>$dates[0]??null,'maxDate'=>$dates?end($dates):null];}
+    $row=bookingStorePdo()->query('SELECT COUNT(*) total, MIN(appointment_date) min_date, MAX(appointment_date) max_date FROM nail_bookings')->fetch();return['total'=>(int)($row['total']??0),'minDate'=>$row['min_date']!==null?(string)$row['min_date']:null,'maxDate'=>$row['max_date']!==null?(string)$row['max_date']:null];
+}
+
 function bookingStoreExportRows(string $from, string $to, array $statuses): iterable
 {
     if(!bookingStoreIsMysql()){

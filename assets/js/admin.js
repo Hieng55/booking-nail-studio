@@ -31,6 +31,8 @@
   let bookingsLoading = false;
   let bookingsReloadPending = false;
   let cleanupPreview = null;
+  let cleanupBounds = null;
+  let cleanupRefreshTimer = 0;
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -144,7 +146,7 @@
       if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(salonDate()); }
       if (PAGE === 'data') await loadDataStatus();
-      if (PAGE === 'cleanup') await loadCleanupPreview();
+      if (PAGE === 'cleanup') await loadCleanupPage();
     } catch (_) {
       logout(false);
     }
@@ -678,19 +680,33 @@
     }
   }
 
-  function setCleanupPreset(months, preview = true) {
+  async function loadCleanupPage() {
+    const data = await api('booking_date_bounds');
+    cleanupBounds = { ...data.bounds, today: data.today };
+    const help = $('#cleanup-preset-help');
+    if (help) help.textContent = cleanupBounds.total ? `${cleanupBounds.total} booking records range from ${cleanupBounds.minDate} through ${cleanupBounds.maxDate}. “Older than” ranges never include future appointments.` : 'There are no booking records yet.';
+    setCleanupPreset('all');
+  }
+
+  function setCleanupPreset(preset, preview = true) {
     const form = $('#cleanup-form');
     if (!form) return;
-    const end = salonDate();
-    const start = new Date(end);
-    const targetDay = start.getDate();
-    start.setDate(1);
-    start.setMonth(start.getMonth() - Number(months));
-    const lastTargetDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
-    start.setDate(Math.min(targetDay, lastTargetDay));
-    form.elements.from.value = localDate(start);
-    form.elements.to.value = localDate(end);
-    document.querySelectorAll('[data-cleanup-months]').forEach(button => button.classList.toggle('active', Number(button.dataset.cleanupMonths) === Number(months)));
+    const todayValue = cleanupBounds?.today || localDate(salonDate());
+    if (preset === 'all') {
+      form.elements.from.value = cleanupBounds?.minDate || todayValue;
+      form.elements.to.value = cleanupBounds?.maxDate || todayValue;
+    } else {
+      const cutoff = dateValue(todayValue);
+      const targetDay = cutoff.getDate();
+      cutoff.setDate(1);
+      cutoff.setMonth(cutoff.getMonth() - Number(preset));
+      const lastTargetDay = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate();
+      cutoff.setDate(Math.min(targetDay, lastTargetDay));
+      const cutoffValue = localDate(cutoff);
+      form.elements.from.value = cleanupBounds?.minDate && cleanupBounds.minDate <= cutoffValue ? cleanupBounds.minDate : cutoffValue;
+      form.elements.to.value = cutoffValue;
+    }
+    document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.classList.toggle('active', button.dataset.cleanupPreset === String(preset)));
     invalidateCleanupPreview();
     if (preview) loadCleanupPreview();
   }
@@ -789,8 +805,8 @@
   $('#cleanup-form')?.addEventListener('submit', loadCleanupPreview);
   $('#cleanup-delete')?.addEventListener('click', deleteCleanupBookings);
   $('#cleanup-export')?.addEventListener('click', exportCleanupCsv);
-  document.querySelectorAll('[data-cleanup-months]').forEach(button => button.addEventListener('click', () => setCleanupPreset(button.dataset.cleanupMonths)));
-  $('#cleanup-form')?.addEventListener('change', invalidateCleanupPreview);
+  document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.addEventListener('click', () => setCleanupPreset(button.dataset.cleanupPreset)));
+  $('#cleanup-form')?.addEventListener('change', event => { if (event.target.name === 'from' || event.target.name === 'to') document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.classList.remove('active')); invalidateCleanupPreview(); clearTimeout(cleanupRefreshTimer); cleanupRefreshTimer = setTimeout(loadCleanupPreview, 250); });
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
@@ -815,8 +831,6 @@
   };
   updateSalonClock();
   setInterval(updateSalonClock, 60000);
-
-  if ($('#cleanup-form')) setCleanupPreset(3, false);
 
   loadPublicBranding();
   if (token) showAdmin();
