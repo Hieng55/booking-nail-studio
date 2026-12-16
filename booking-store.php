@@ -52,12 +52,12 @@ function bookingStorePdo(): PDO
     if ($name === '' || $user === '') throw new RuntimeException('MySQL booking storage is enabled but database credentials are incomplete.');
     if (!extension_loaded('pdo_mysql')) throw new RuntimeException('The pdo_mysql PHP extension is required.');
 
-    $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset={$charset}", $user, $password, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-        PDO::ATTR_PERSISTENT => false,
-    ]);
+    $options=[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false,PDO::ATTR_PERSISTENT=>false];
+    for($attempt=0;$attempt<6;$attempt++){
+        try{$pdo=new PDO("mysql:host={$host};port={$port};dbname={$name};charset={$charset}",$user,$password,$options);break;}
+        catch(PDOException$error){$driverCode=(int)($error->errorInfo[1]??0);if(!in_array($driverCode,[1040,1203,1226],true)||$attempt===5)throw$error;usleep(50000*($attempt+1)+random_int(0,25000));}
+    }
+    if(!$pdo instanceof PDO)throw new RuntimeException('Unable to connect to the booking database.');
     $schemaMarker = DATA_DIR . '/mysql-schema.ready';
     $schemaKey = hash('sha256', implode('|', [$host,$port,$name,$user,'schema-v1']));
     if (!is_file($schemaMarker) || !hash_equals($schemaKey, trim((string)file_get_contents($schemaMarker)))) {
