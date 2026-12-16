@@ -89,6 +89,7 @@
       if (!response.ok) throw new Error(data.message || 'Incorrect password');
       token = data.token;
       sessionStorage.setItem('royal_admin', token);
+      document.documentElement.classList.add('admin-session-pending');
       event.target.reset();
       await showAdmin();
     } catch (error) {
@@ -103,6 +104,7 @@
     }
     token = '';
     sessionStorage.removeItem('royal_admin');
+    document.documentElement.classList.remove('admin-session-pending');
     $('#admin-shell')?.classList.remove('active');
     if ($('#login-screen')) $('#login-screen').style.display = 'grid';
   }
@@ -112,6 +114,7 @@
       await api('verify');
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
+      document.documentElement.classList.remove('admin-session-pending');
       if (PAGE === 'services') { await loadCategories(); await loadServices(); }
       if (PAGE === 'settings') await loadSettings();
       if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
