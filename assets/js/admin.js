@@ -33,6 +33,7 @@
   let cleanupPreview = null;
   let cleanupBounds = null;
   let cleanupRefreshTimer = 0;
+  let rangePicker = null;
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -175,6 +176,7 @@
     currentDate = periodMode === 'month' ? localDate(selected).slice(0, 7) : localDate(selected);
     dateInput.type = periodMode === 'month' ? 'month' : 'date';
     dateInput.value = currentDate;
+    dateInput.readOnly = range;
     $('.period-dates').hidden = all;
     $('#prev-day').hidden = all;
     $('#next-day').hidden = all;
@@ -196,7 +198,7 @@
     }
 
     endInput.hidden = all || !range;
-    endInput.readOnly = week;
+    endInput.readOnly = true;
     endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
     separator.hidden = all || !range;
     toolbar.classList.toggle('all-mode', all);
@@ -229,6 +231,96 @@
     if (typeof input.showPicker === 'function') {
       try { input.showPicker(); } catch (_) { input.focus(); }
     } else input.focus();
+  }
+
+  const sameCalendarDay = (left, right) => left && right && localDate(left) === localDate(right);
+
+  function closeRangePicker() {
+    if (!rangePicker) return;
+    rangePicker.element.remove();
+    rangePicker = null;
+  }
+
+  function positionRangePicker() {
+    if (!rangePicker) return;
+    const { element, anchor } = rangePicker;
+    const rect = anchor.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 20);
+    element.style.width = `${width}px`;
+    const left = Math.max(10, Math.min(rect.left, window.innerWidth - width - 10));
+    const measuredHeight = element.offsetHeight || 360;
+    const below = rect.bottom + 8;
+    const top = below + measuredHeight <= window.innerHeight - 10 ? below : Math.max(10, rect.top - measuredHeight - 8);
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+  }
+
+  function renderRangePicker() {
+    if (!rangePicker) return;
+    const { element, month, start, end, mode, phase } = rangePicker;
+    const monthLabel = salonDateTime(month, { month: 'short', year: 'numeric' }).toUpperCase();
+    const first = new Date(month.getFullYear(), month.getMonth(), 1, 12);
+    const gridStart = new Date(first);
+    gridStart.setDate(1 - first.getDay());
+    const days = Array.from({ length: 42 }, (_, index) => { const date = new Date(gridStart); date.setDate(gridStart.getDate() + index); return date; });
+    const rangeStart = start ? dateValue(start) : null;
+    const rangeEnd = end ? dateValue(end) : rangeStart;
+    element.innerHTML = `<div class="range-calendar-head"><strong>${escapeHtml(monthLabel)}</strong><div><button type="button" data-range-month="-1" aria-label="Previous month">←</button><button type="button" data-range-month="1" aria-label="Next month">→</button><button type="button" data-range-close aria-label="Close calendar">×</button></div></div><div class="range-calendar-weekdays" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="range-calendar-days">${days.map(date => { const value = localDate(date); const outside = date.getMonth() !== month.getMonth(); const inRange = rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd; const classes = [outside ? 'outside' : '', inRange ? 'in-range' : '', sameCalendarDay(date, rangeStart) ? 'range-start' : '', sameCalendarDay(date, rangeEnd) ? 'range-end' : '', sameCalendarDay(date, salonDate()) ? 'is-today' : ''].filter(Boolean).join(' '); return `<button type="button" data-range-date="${value}" class="${classes}" aria-label="${escapeHtml(salonDateTime(date, { dateStyle: 'long' }))}">${date.getDate()}</button>`; }).join('')}</div><p class="range-calendar-help">${mode === 'week' ? 'Choose any date to select its full week.' : phase === 'end' ? 'Choose the end date.' : 'Choose the start date.'}</p>`;
+    element.querySelectorAll('[data-range-month]').forEach(button => button.onclick = () => { rangePicker.month.setMonth(rangePicker.month.getMonth() + Number(button.dataset.rangeMonth)); renderRangePicker(); });
+    element.querySelector('[data-range-close]').onclick = closeRangePicker;
+    element.querySelectorAll('[data-range-date]').forEach(button => button.onclick = () => selectRangeDate(button.dataset.rangeDate));
+    positionRangePicker();
+  }
+
+  function applyRangeSelection(start, end) {
+    if (!rangePicker) return;
+    const { context, startInput, endInput } = rangePicker;
+    startInput.value = start;
+    endInput.value = end;
+    if (context === 'calendar') {
+      currentEndDate = end;
+      setDate(dateValue(start));
+    } else {
+      startInput.dispatchEvent(new Event('change', { bubbles: true }));
+      endInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    closeRangePicker();
+  }
+
+  function selectRangeDate(value) {
+    if (!rangePicker) return;
+    if (rangePicker.mode === 'week') {
+      const start = weekStart(dateValue(value));
+      const end = new Date(start);
+      end.setDate(end.getDate() + 6);
+      applyRangeSelection(localDate(start), localDate(end));
+      return;
+    }
+    if (rangePicker.phase === 'start') {
+      rangePicker.start = value;
+      rangePicker.end = '';
+      rangePicker.phase = 'end';
+      const selected = dateValue(value);
+      rangePicker.month = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+      renderRangePicker();
+      return;
+    }
+    const start = value < rangePicker.start ? value : rangePicker.start;
+    const end = value < rangePicker.start ? rangePicker.start : value;
+    applyRangeSelection(start, end);
+  }
+
+  function openRangePicker({ anchor, startInput, endInput, mode, context, phase = 'start' }) {
+    closeRangePicker();
+    const selected = anchor.value || startInput.value || localDate(salonDate());
+    const element = document.createElement('div');
+    element.className = 'date-range-popover';
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-label', 'Choose date range');
+    document.body.appendChild(element);
+    const selectedDate = dateValue(selected);
+    rangePicker = { element, anchor, startInput, endInput, mode, context, phase, start: startInput.value, end: endInput.value, month: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1, 12) };
+    renderRangePicker();
   }
 
   function applyBookingFilter() {
@@ -791,9 +883,18 @@
   if ($('#clear-booking-search')) $('#clear-booking-search').onclick = () => { const input = $('#booking-search'); input.value = ''; searchFilter = ''; $('#clear-booking-search').hidden = true; clearTimeout(searchTimer); loadBookings(); input.focus(); };
   if ($('#admin-date')) {
     $('#admin-date').onchange = event => setDate(dateValue(event.target.value));
-    $('#admin-date').addEventListener('click', openPeriodPicker);
+    $('#admin-date').addEventListener('click', event => {
+      if (periodMode === 'week' || periodMode === 'custom') {
+        event.preventDefault();
+        openRangePicker({ anchor: event.currentTarget, startInput: $('#admin-date'), endInput: $('#admin-end-date'), mode: periodMode, context: 'calendar' });
+      } else openPeriodPicker(event);
+    });
     $('#admin-date').addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPeriodPicker(event); }
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (periodMode === 'week' || periodMode === 'custom') openRangePicker({ anchor: event.currentTarget, startInput: $('#admin-date'), endInput: $('#admin-end-date'), mode: periodMode, context: 'calendar' });
+        else openPeriodPicker(event);
+      }
     });
   }
   if ($('#admin-end-date')) {
@@ -805,9 +906,17 @@
       currentEndDate = event.target.value;
       loadBookings();
     };
-    $('#admin-end-date').addEventListener('click', event => { if (!event.currentTarget.readOnly) openPeriodPicker(event); });
+    $('#admin-end-date').addEventListener('click', event => {
+      if (periodMode === 'week' || periodMode === 'custom') {
+        event.preventDefault();
+        openRangePicker({ anchor: event.currentTarget, startInput: $('#admin-date'), endInput: $('#admin-end-date'), mode: periodMode, context: 'calendar', phase: periodMode === 'custom' ? 'end' : 'start' });
+      }
+    });
     $('#admin-end-date').addEventListener('keydown', event => {
-      if (!event.currentTarget.readOnly && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openPeriodPicker(event); }
+      if ((event.key === 'Enter' || event.key === ' ') && (periodMode === 'week' || periodMode === 'custom')) {
+        event.preventDefault();
+        openRangePicker({ anchor: event.currentTarget, startInput: $('#admin-date'), endInput: $('#admin-end-date'), mode: periodMode, context: 'calendar', phase: periodMode === 'custom' ? 'end' : 'start' });
+      }
     });
   }
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
@@ -820,11 +929,25 @@
   document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.addEventListener('click', () => setCleanupPreset(button.dataset.cleanupPreset)));
   $('#cleanup-form')?.addEventListener('change', event => { if (event.target.name === 'from' || event.target.name === 'to') document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.classList.remove('active')); invalidateCleanupPreview(); clearTimeout(cleanupRefreshTimer); cleanupRefreshTimer = setTimeout(loadCleanupPreview, 250); });
   document.querySelectorAll('#cleanup-form input[type="date"]').forEach(input => {
-    input.addEventListener('click', openPeriodPicker);
+    input.addEventListener('click', event => {
+      event.preventDefault();
+      const form = event.currentTarget.form;
+      openRangePicker({ anchor: event.currentTarget, startInput: form.elements.from, endInput: form.elements.to, mode: 'custom', context: 'cleanup', phase: event.currentTarget.name === 'to' && form.elements.from.value ? 'end' : 'start' });
+    });
     input.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPeriodPicker(event); }
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        const form = event.currentTarget.form;
+        openRangePicker({ anchor: event.currentTarget, startInput: form.elements.from, endInput: form.elements.to, mode: 'custom', context: 'cleanup', phase: event.currentTarget.name === 'to' && form.elements.from.value ? 'end' : 'start' });
+      }
     });
   });
+  document.addEventListener('click', event => {
+    if (rangePicker && !event.composedPath().includes(rangePicker.element) && event.target !== rangePicker.startInput && event.target !== rangePicker.endInput) closeRangePicker();
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRangePicker(); });
+  window.addEventListener('resize', positionRangePicker);
+  window.addEventListener('scroll', positionRangePicker, true);
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
