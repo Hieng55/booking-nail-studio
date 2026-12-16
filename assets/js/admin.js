@@ -32,7 +32,7 @@
       data = JSON.parse(raw);
     } catch (error) {
       console.error('Admin API returned a non-JSON response.', error);
-      throw new Error('The server is unavailable. Please check the cPanel PHP setup.');
+      throw new Error('The service is temporarily unavailable. Please try again later.');
     }
     if (response.status === 401) {
       logout(false);
@@ -84,7 +84,7 @@
         data = JSON.parse(raw);
       } catch (error) {
         console.error('Login API returned a non-JSON response.', error);
-        throw new Error('The server is unavailable. Please check the cPanel PHP setup.');
+        throw new Error('The service is temporarily unavailable. Please try again later.');
       }
       if (!response.ok) throw new Error(data.message || 'Incorrect password');
       token = data.token;
@@ -118,7 +118,7 @@
     notice.id = 'admin-data-health-notice';
     notice.className = `admin-data-health-notice ${health.state}`;
     notice.href = 'admin-data.html';
-    notice.innerHTML = `<strong>Booking data ${health.state === 'critical' ? 'needs attention' : 'is growing'}</strong><span>${Number(health.usedPercent).toFixed(2)}% of the ${Number(health.limitMb)} MB safe JSON limit is in use. Review Data &amp; Storage.</span>`;
+    notice.innerHTML = `<strong>Booking data ${health.state === 'critical' ? 'needs attention' : 'is growing'}</strong><span>${Number(health.usedPercent).toFixed(2)}% of the safe operating capacity is in use. Review Data &amp; Storage.</span>`;
     if (!existing) main.querySelector('header')?.insertAdjacentElement('afterend', notice);
   }
 
@@ -599,7 +599,7 @@
       $('#data-services').textContent = `${data.activeServiceCount} / ${data.serviceCount}`;
       $('#data-size').textContent = formatBytes(data.dataBytes);
       $('#booking-storage-percent').textContent = `${Number(storage.usedPercent).toFixed(2)}%`;
-      $('#booking-storage-detail').textContent = `${formatBytes(storage.bytes)} used of the ${formatBytes(storage.limitBytes)} safe operating limit.`;
+      $('#booking-storage-detail').textContent = `${formatBytes(storage.bytes)} used of the ${formatBytes(storage.limitBytes)} safe operating capacity.`;
       const bar = $('#booking-storage-progress');
       bar.style.width = `${Math.min(100, Number(storage.usedPercent))}%`;
       const card = $('#booking-storage-card');

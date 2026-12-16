@@ -14,18 +14,18 @@
     <main>
       <header><div><p class="eyebrow">System transparency</p><h1>Data &amp; Storage</h1></div><div class="today" id="today-label"></div></header>
       <section id="data-status-content" class="data-page">
-        <div class="data-page-head"><div><h2>Application data</h2><p>This website currently stores operational data in JSON files, not MySQL.</p></div><div><span id="data-updated">Checking…</span><button id="refresh-data" type="button">Refresh</button></div></div>
+        <div class="data-page-head"><div><h2>Application data</h2><p>Monitor appointment records, backups and available operating capacity.</p></div><div><span id="data-updated">Checking…</span><button id="refresh-data" type="button">Refresh</button></div></div>
         <div class="data-summary-grid">
-          <article><small>Booking database</small><strong class="data-state" id="data-state">Checking…</strong><span>Whether bookings.json contains records</span></article>
+          <article><small>Booking data</small><strong class="data-state" id="data-state">Checking…</strong><span>Whether appointment records are currently stored</span></article>
           <article><small>Total bookings</small><strong id="data-bookings">—</strong><span><b id="data-active-bookings">—</b> pending or confirmed</span></article>
           <article><small>Online services</small><strong id="data-services">—</strong><span>Active / total services</span></article>
-          <article><small>App data size</small><strong id="data-size">—</strong><span>JSON data and current backup</span></article>
+          <article><small>App data size</small><strong id="data-size">—</strong><span>Appointment records and current backup</span></article>
         </div>
-        <article class="storage-card" id="booking-storage-card"><div class="storage-card-head"><div><small>Booking database capacity</small><strong id="booking-storage-percent">—</strong></div><p id="booking-storage-detail">Checking bookings.json…</p></div><div class="storage-meter" aria-label="Booking database capacity"><i id="booking-storage-progress"></i></div><p class="storage-note">This measures <code>data/bookings.json</code> against the configured safe JSON operating limit. It is intentionally separate from your cPanel disk quota because PHP must load and decode this entire file for booking operations.</p></article>
-        <section class="data-files-card"><div><h2>Data files</h2><p>Availability, record count, size and last update for each operational file.</p></div><div class="data-table-wrap"><table><thead><tr><th>File purpose</th><th>Status</th><th>Records</th><th>Size</th><th>Last updated</th></tr></thead><tbody id="data-files"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+        <article class="storage-card" id="booking-storage-card"><div class="storage-card-head"><div><small>Booking data capacity</small><strong id="booking-storage-percent">—</strong></div><p id="booking-storage-detail">Checking current usage…</p></div><div class="storage-meter" aria-label="Booking data capacity"><i id="booking-storage-progress"></i></div><p class="storage-note">This indicator compares current appointment data with the configured safe operating capacity. Review or archive older records when a warning appears.</p></article>
+        <section class="data-files-card"><div><h2>Storage components</h2><p>Health, record count, size and last update for each protected data component.</p></div><div class="data-table-wrap"><table><thead><tr><th>Component</th><th>Status</th><th>Records</th><th>Size</th><th>Last updated</th></tr></thead><tbody id="data-files"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
       </section>
     </main>
   </div>
-  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=58" defer></script>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=59" defer></script>
 </body>
 </html>
