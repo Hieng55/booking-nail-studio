@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+  <title>Booking Cleanup — Nail Studio Admin</title>
+  <script>try{if(sessionStorage.getItem('royal_admin'))document.documentElement.classList.add('admin-session-pending')}catch(_){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=60">
+</head>
+<body data-admin-page="cleanup">
+  <section class="login-screen" id="login-screen"><form class="login-card" id="login-form"><img class="admin-logo" src="assets/images/nail-studio-logo.png" alt="Nail Studio"><p>Nail Studio</p><h1>Staff access</h1><label>Password<input name="password" type="password" autocomplete="current-password" required autofocus></label><div class="error" id="login-error"></div><button type="submit">Sign in</button><a href="/bookings">← Back to website</a></form></section>
+  <div class="admin-shell" id="admin-shell">
+    <aside><a class="admin-brand" href="/bookings"><img src="assets/images/nail-studio-logo.png" alt=""><b>Nail Studio<small>Administration</small></b></a><button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-menu-panel"><span></span><span></span><span></span></button><div class="admin-menu-panel" id="admin-menu-panel"><nav aria-label="Admin navigation"><a class="nav-item" href="admin.html">Calendar</a><a class="nav-item" href="admin-services.html">Services</a><a class="nav-item" href="admin-settings.html">Salon Info</a><a class="nav-item" href="admin-data.html">Data &amp; Storage</a><a class="nav-item active" href="admin-cleanup.html" aria-current="page">Cleanup</a></nav><button id="logout" class="logout" type="button">Sign out</button></div></aside>
+    <main>
+      <header><div><p class="eyebrow">Booking maintenance</p><h1>Booking Cleanup</h1></div><div class="today" id="today-label"></div></header>
+      <section class="cleanup-page">
+        <div class="cleanup-intro"><div><h2>Delete booking records in bulk</h2><p>Choose a date range and one or more statuses. Always preview the matching records before deleting.</p></div><strong>Permanent action</strong></div>
+        <form id="cleanup-form" class="cleanup-card">
+          <fieldset><legend>Quick date ranges</legend><div class="cleanup-presets"><button type="button" data-cleanup-months="3">Past 3 months</button><button type="button" data-cleanup-months="6">Past 6 months</button><button type="button" data-cleanup-months="12">Past 12 months</button></div></fieldset>
+          <div class="cleanup-date-grid"><label>From date<input name="from" type="date" required></label><label>To date<input name="to" type="date" required></label></div>
+          <fieldset><legend>Booking statuses to delete</legend><div class="cleanup-statuses"><label><input name="statuses" type="checkbox" value="pending"><span><strong>Pending</strong><small>Requests not yet confirmed</small></span></label><label><input name="statuses" type="checkbox" value="confirmed"><span><strong>Confirmed</strong><small>Upcoming or accepted bookings</small></span></label><label><input name="statuses" type="checkbox" value="completed" checked><span><strong>Completed</strong><small>Finished appointments</small></span></label><label><input name="statuses" type="checkbox" value="cancelled" checked><span><strong>Cancelled</strong><small>Cancelled appointments</small></span></label></div></fieldset>
+          <p class="cleanup-warning">Pending and confirmed records may represent active appointments. Select them only when you are certain they are no longer needed.</p>
+          <div class="error" id="cleanup-error"></div><button class="primary cleanup-preview-button" type="submit">Preview matching bookings</button>
+        </form>
+        <section class="cleanup-preview" id="cleanup-preview" aria-live="polite">
+          <div><small>Matching bookings</small><strong id="cleanup-total">—</strong><span id="cleanup-range">Choose filters and preview</span></div>
+          <dl><div><dt>Pending</dt><dd id="cleanup-pending">0</dd></div><div><dt>Confirmed</dt><dd id="cleanup-confirmed">0</dd></div><div><dt>Completed</dt><dd id="cleanup-completed">0</dd></div><div><dt>Cancelled</dt><dd id="cleanup-cancelled">0</dd></div></dl>
+          <div class="cleanup-actions"><button class="cleanup-export" id="cleanup-export" type="button" disabled>Download CSV</button><button class="cleanup-delete" id="cleanup-delete" type="button" disabled>Delete matching bookings</button></div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=64" defer></script>
+</body>
+</html>

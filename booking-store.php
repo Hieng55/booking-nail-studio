@@ -276,6 +276,32 @@ function bookingStoreDelete(string $id): bool
     $pdo=bookingStorePdo();$pdo->beginTransaction();try{$statement=$pdo->prepare('DELETE FROM nail_bookings WHERE id=?');$statement->execute([$id]);if($statement->rowCount()>0)bookingStoreTouchVersion($pdo);$pdo->commit();return true;}catch(Throwable$error){if($pdo->inTransaction())$pdo->rollBack();throw$error;}
 }
 
+function bookingStoreBulkDeletePreview(string $from, string $to, array $statuses): array
+{
+    $counts=['pending'=>0,'confirmed'=>0,'completed'=>0,'cancelled'=>0];
+    if(!bookingStoreIsMysql()){
+        foreach(readJson(BOOKINGS_FILE)as$booking){$date=(string)($booking['date']??'');$status=(string)($booking['status']??'pending');if($date>=$from&&$date<=$to&&in_array($status,$statuses,true))$counts[$status]=($counts[$status]??0)+1;}
+    }else{
+        $placeholders=implode(',',array_fill(0,count($statuses),'?'));$statement=bookingStorePdo()->prepare("SELECT status,COUNT(*) total FROM nail_bookings WHERE appointment_date BETWEEN ? AND ? AND status IN ({$placeholders}) GROUP BY status");$statement->execute(array_merge([$from,$to],$statuses));foreach($statement->fetchAll()as$row)$counts[(string)$row['status']]=(int)$row['total'];
+    }
+    return['total'=>array_sum($counts),'byStatus'=>$counts,'from'=>$from,'to'=>$to,'statuses'=>array_values($statuses)];
+}
+
+function bookingStoreExportRows(string $from, string $to, array $statuses): iterable
+{
+    if(!bookingStoreIsMysql()){
+        foreach(readJson(BOOKINGS_FILE)as$booking){$date=(string)($booking['date']??'');$status=(string)($booking['status']??'pending');if($date>=$from&&$date<=$to&&in_array($status,$statuses,true))yield$booking;}
+        return;
+    }
+    $placeholders=implode(',',array_fill(0,count($statuses),'?'));$statement=bookingStorePdo()->prepare("SELECT * FROM nail_bookings WHERE appointment_date BETWEEN ? AND ? AND status IN ({$placeholders}) ORDER BY appointment_date,appointment_time");$statement->execute(array_merge([$from,$to],$statuses));while($row=$statement->fetch())yield bookingStoreRow($row);
+}
+
+function bookingStoreBulkDelete(string $from, string $to, array $statuses, int $expectedCount): int
+{
+    if(!bookingStoreIsMysql()){$deleted=0;$ok=mutateJson(BOOKINGS_FILE,function($items)use($from,$to,$statuses,$expectedCount,&$deleted){$matching=[];foreach($items as$index=>$booking){$date=(string)($booking['date']??'');$status=(string)($booking['status']??'pending');if($date>=$from&&$date<=$to&&in_array($status,$statuses,true))$matching[]=$index;}if(count($matching)!==$expectedCount)throw new RuntimeException('BOOKING_CLEANUP_CHANGED');$remove=array_flip($matching);$deleted=count($matching);return array_values(array_filter($items,fn($_,$index)=>!isset($remove[$index]),ARRAY_FILTER_USE_BOTH));},true);if(!$ok)throw new RuntimeException('Unable to delete booking records.');return$deleted;}
+    $pdo=bookingStorePdo();$pdo->beginTransaction();try{$placeholders=implode(',',array_fill(0,count($statuses),'?'));$params=array_merge([$from,$to],$statuses);$where="appointment_date BETWEEN ? AND ? AND status IN ({$placeholders})";$select=$pdo->prepare("SELECT id FROM nail_bookings WHERE {$where} FOR UPDATE");$select->execute($params);$ids=$select->fetchAll(PDO::FETCH_COLUMN);if(count($ids)!==$expectedCount)throw new RuntimeException('BOOKING_CLEANUP_CHANGED');if(!$ids){$pdo->commit();return 0;}$deleted=0;foreach(array_chunk($ids,500)as$chunk){$idPlaceholders=implode(',',array_fill(0,count($chunk),'?'));$statement=$pdo->prepare("DELETE FROM nail_bookings WHERE id IN ({$idPlaceholders})");$statement->execute($chunk);$deleted+=$statement->rowCount();}if($deleted!==$expectedCount)throw new RuntimeException('BOOKING_CLEANUP_CHANGED');bookingStoreTouchVersion($pdo);$pdo->commit();return$deleted;}catch(Throwable$error){if($pdo->inTransaction())$pdo->rollBack();throw$error;}
+}
+
 function bookingStoreCustomerMatches(string $lookupCode, string $digits, bool $isPhone, string $today): array
 {
     if (!bookingStoreIsMysql()) {

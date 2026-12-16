@@ -5,12 +5,12 @@
   <title>Salon Information — Nail Studio Admin</title>
   <script>try{if(sessionStorage.getItem('royal_admin'))document.documentElement.classList.add('admin-session-pending')}catch(_){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=58">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=60">
 </head>
 <body data-admin-page="settings">
   <section class="login-screen" id="login-screen"><form class="login-card" id="login-form"><img class="admin-logo" src="assets/images/nail-studio-logo.png" alt="Nail Studio"><p>Nail Studio</p><h1>Staff access</h1><label>Password<input name="password" type="password" autocomplete="current-password" required autofocus></label><div class="error" id="login-error"></div><button type="submit">Sign in</button><a href="/bookings">← Back to website</a></form></section>
   <div class="admin-shell" id="admin-shell">
-    <aside><a class="admin-brand" href="/bookings"><img src="assets/images/nail-studio-logo.png" alt=""><b>Nail Studio<small>Administration</small></b></a><button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-menu-panel"><span></span><span></span><span></span></button><div class="admin-menu-panel" id="admin-menu-panel"><nav aria-label="Admin navigation"><a class="nav-item" href="admin.html">Calendar</a><a class="nav-item" href="admin-services.html">Services</a><a class="nav-item active" href="admin-settings.html" aria-current="page">Salon Info</a><a class="nav-item" href="admin-data.html">Data &amp; Storage</a></nav><button id="logout" class="logout" type="button">Sign out</button></div></aside>
+    <aside><a class="admin-brand" href="/bookings"><img src="assets/images/nail-studio-logo.png" alt=""><b>Nail Studio<small>Administration</small></b></a><button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="admin-menu-panel"><span></span><span></span><span></span></button><div class="admin-menu-panel" id="admin-menu-panel"><nav aria-label="Admin navigation"><a class="nav-item" href="admin.html">Calendar</a><a class="nav-item" href="admin-services.html">Services</a><a class="nav-item active" href="admin-settings.html" aria-current="page">Salon Info</a><a class="nav-item" href="admin-data.html">Data &amp; Storage</a><a class="nav-item" href="admin-cleanup.html">Cleanup</a></nav><button id="logout" class="logout" type="button">Sign out</button></div></aside>
     <main><header><div><p class="eyebrow">Salon configuration</p><h1>Salon Information</h1></div><div class="today" id="today-label"></div></header>
       <form class="settings-form" id="settings-form">
         <section class="settings-card"><h2>Contact information</h2><p>This information appears on the booking and Contact pages.</p><div class="logo-editor"><img id="logo-preview" src="assets/images/nail-studio-logo.png" alt="Current salon logo"><div><label class="logo-upload">Salon logo<input id="logo-file" name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><small>PNG, JPG or WebP. Maximum 3 MB.</small></div></div><label>Business name<input name="businessName" required maxlength="100"></label><label>Phone<input name="phone" type="tel" required maxlength="30"></label><label>Address<textarea name="address" rows="3" required maxlength="200"></textarea></label><label>Google Maps link<input name="mapUrl" type="url" inputmode="url" required maxlength="500" placeholder="https://maps.app.goo.gl/..."><small>Customers will open this link when they select the salon address.</small></label></section>
@@ -20,6 +20,6 @@
       </form>
     </main>
   </div>
-  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=62" defer></script>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=64" defer></script>
 </body>
 </html>

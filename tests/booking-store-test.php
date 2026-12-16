@@ -36,8 +36,18 @@ $result=bookingStoreMutateById('test-id',function(array $item): array {$item['st
 assertSameValue(true,$result['changed'],'Mutation failed.');
 assertSameValue(null,bookingStoreFindByCode('ABC123',true),'Completed booking remained customer-visible.');
 assertSameValue(0,bookingStoreStats()['active'],'Completed booking remained active.');
-assertSameValue(true,bookingStoreDelete('test-id'),'Delete failed.');
-assertSameValue(0,bookingStoreStats()['total'],'Delete did not remove booking.');
+$preview=bookingStoreBulkDeletePreview($booking['date'],$booking['date'],['completed','cancelled']);
+assertSameValue(1,$preview['total'],'Bulk delete preview total is incorrect.');
+assertSameValue(1,$preview['byStatus']['completed'],'Bulk delete preview status count is incorrect.');
+$exportRows=iterator_to_array(bookingStoreExportRows($booking['date'],$booking['date'],['completed']));
+assertSameValue(1,count($exportRows),'CSV export selection is incorrect.');
+assertSameValue('ABC123',$exportRows[0]['code']??null,'CSV export returned the wrong booking.');
+$mismatchBlocked=false;
+try{bookingStoreBulkDelete($booking['date'],$booking['date'],['completed'],2);}catch(RuntimeException$error){$mismatchBlocked=$error->getMessage()==='BOOKING_CLEANUP_CHANGED';}
+assertSameValue(true,$mismatchBlocked,'Bulk delete did not block a changed preview count.');
+assertSameValue(1,bookingStoreStats()['total'],'Count mismatch removed a booking.');
+assertSameValue(1,bookingStoreBulkDelete($booking['date'],$booking['date'],['completed'],1),'Bulk delete count is incorrect.');
+assertSameValue(0,bookingStoreStats()['total'],'Bulk delete did not remove the booking.');
 assertSameValue(24,count(bookingStoreSqlValues($booking)),'SQL value mapping is incomplete.');
 
 echo "booking-store tests passed\n";

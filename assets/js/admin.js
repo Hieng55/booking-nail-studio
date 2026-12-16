@@ -2,10 +2,17 @@
   'use strict';
 
   const API = 'api.php';
+  const SALON_TIME_ZONE = 'America/New_York';
   const PAGE = document.body.dataset.adminPage || 'calendar';
   const $ = selector => document.querySelector(selector);
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const salonDate = () => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    return new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00`);
+  };
+  const salonDateTime = (date = new Date(), options = {}) => new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, ...options }).format(date);
+  const updateSalonClock = () => { if ($('#today-label')) $('#today-label').textContent = salonDateTime(new Date(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); };
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DEFAULT_LOGO = 'assets/images/nail-studio-logo.png';
 
@@ -23,6 +30,7 @@
   let bookingsVersion = '';
   let bookingsLoading = false;
   let bookingsReloadPending = false;
+  let cleanupPreview = null;
 
   async function api(action, options = {}) {
     const response = await fetch(`${API}${options.method ? '' : `?action=${action}${options.query || ''}`}`, {
@@ -134,8 +142,9 @@
       renderDataHealthNotice(verification.dataHealth);
       if (PAGE === 'services') { await loadCategories(); await loadServices(); }
       if (PAGE === 'settings') await loadSettings();
-      if (PAGE === 'calendar') { await loadServices(); setDate(new Date()); }
+      if (PAGE === 'calendar') { await loadServices(); setDate(salonDate()); }
       if (PAGE === 'data') await loadDataStatus();
+      if (PAGE === 'cleanup') await loadCleanupPreview();
     } catch (_) {
       logout(false);
     }
@@ -189,7 +198,7 @@
   }
 
   function changePeriod(mode) {
-    const base = currentDate ? dateValue(currentDate) : new Date();
+    const base = currentDate ? dateValue(currentDate) : salonDate();
     periodMode = mode;
     if (mode === 'custom') currentEndDate = '';
     setDate(base);
@@ -239,7 +248,7 @@
       currentBookings = data.bookings || [];
       applyBookingFilter();
       const stamp = $('#calendar-last-updated');
-      if (stamp) stamp.textContent = `Last updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
+      if (stamp) stamp.textContent = `Last updated ${salonDateTime(new Date(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
     } catch (error) {
       $('#appointments').innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
     } finally { bookingsLoading = false; if (bookingsReloadPending) { bookingsReloadPending = false; loadBookings(); } }
@@ -618,9 +627,120 @@
       card.classList.remove('healthy', 'warning', 'critical');
       card.classList.add(storage.state);
       renderDataHealthNotice(storage);
-      $('#data-files').innerHTML = data.files.map(file => `<tr><td><strong>${escapeHtml(file.label)}</strong></td><td><span class="data-file-state ${file.exists ? 'ready' : 'missing'}">${file.exists ? 'Available' : 'Missing'}</span></td><td>${file.records}</td><td>${formatBytes(file.bytes)}</td><td>${file.updatedAt ? escapeHtml(new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(file.updatedAt))) : '—'}</td></tr>`).join('');
-      $('#data-updated').textContent = `Checked ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
+      $('#data-files').innerHTML = data.files.map(file => `<tr><td><strong>${escapeHtml(file.label)}</strong></td><td><span class="data-file-state ${file.exists ? 'ready' : 'missing'}">${file.exists ? 'Available' : 'Missing'}</span></td><td>${file.records}</td><td>${formatBytes(file.bytes)}</td><td>${file.updatedAt ? escapeHtml(salonDateTime(new Date(file.updatedAt), { dateStyle: 'medium', timeStyle: 'short' })) : '—'}</td></tr>`).join('');
+      $('#data-updated').textContent = `Checked ${salonDateTime(new Date(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
     } catch (error) { wrap.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`; }
+  }
+
+  function cleanupFilters() {
+    const form = $('#cleanup-form');
+    if (!form) return null;
+    const from = form.elements.from.value;
+    const to = form.elements.to.value;
+    const statuses = [...form.querySelectorAll('input[name="statuses"]:checked')].map(input => input.value);
+    if (!from || !to || from > to) throw new Error('Choose a valid start and end date.');
+    if (!statuses.length) throw new Error('Select at least one booking status.');
+    return { from, to, statuses };
+  }
+
+  function invalidateCleanupPreview() {
+    cleanupPreview = null;
+    if ($('#cleanup-delete')) $('#cleanup-delete').disabled = true;
+    if ($('#cleanup-export')) $('#cleanup-export').disabled = true;
+    if ($('#cleanup-total')) $('#cleanup-total').textContent = '—';
+    if ($('#cleanup-range')) $('#cleanup-range').textContent = 'Filters changed — preview again before deleting';
+  }
+
+  function renderCleanupPreview(preview) {
+    cleanupPreview = preview;
+    $('#cleanup-total').textContent = String(preview.total);
+    $('#cleanup-range').textContent = `${preview.from} through ${preview.to}`;
+    ['pending', 'confirmed', 'completed', 'cancelled'].forEach(status => { $(`#cleanup-${status}`).textContent = String(preview.byStatus?.[status] || 0); });
+    $('#cleanup-delete').disabled = preview.total < 1;
+    $('#cleanup-export').disabled = preview.total < 1;
+  }
+
+  const cleanupPreviewMatches = filters => cleanupPreview && cleanupPreview.from === filters.from && cleanupPreview.to === filters.to && cleanupPreview.statuses.slice().sort().join(',') === filters.statuses.slice().sort().join(',');
+
+  async function loadCleanupPreview(event) {
+    event?.preventDefault();
+    const error = $('#cleanup-error');
+    if (!error) return;
+    error.textContent = '';
+    try {
+      const filters = cleanupFilters();
+      const query = `&from=${encodeURIComponent(filters.from)}&to=${encodeURIComponent(filters.to)}&statuses=${encodeURIComponent(filters.statuses.join(','))}`;
+      const data = await api('bulk_delete_preview', { query });
+      renderCleanupPreview(data.preview);
+    } catch (problem) {
+      invalidateCleanupPreview();
+      error.textContent = problem.message;
+    }
+  }
+
+  function setCleanupPreset(months, preview = true) {
+    const form = $('#cleanup-form');
+    if (!form) return;
+    const end = salonDate();
+    const start = new Date(end);
+    const targetDay = start.getDate();
+    start.setDate(1);
+    start.setMonth(start.getMonth() - Number(months));
+    const lastTargetDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    start.setDate(Math.min(targetDay, lastTargetDay));
+    form.elements.from.value = localDate(start);
+    form.elements.to.value = localDate(end);
+    document.querySelectorAll('[data-cleanup-months]').forEach(button => button.classList.toggle('active', Number(button.dataset.cleanupMonths) === Number(months)));
+    invalidateCleanupPreview();
+    if (preview) loadCleanupPreview();
+  }
+
+  async function deleteCleanupBookings() {
+    const error = $('#cleanup-error');
+    error.textContent = '';
+    try {
+      const filters = cleanupFilters();
+      if (!cleanupPreviewMatches(filters)) throw new Error('Preview the current filters before deleting.');
+      if (cleanupPreview.total < 1) throw new Error('No matching bookings to delete.');
+      let confirmed = false;
+      if (window.Swal) {
+        const result = await window.Swal.fire({ icon: 'warning', title: `Delete ${cleanupPreview.total} booking${cleanupPreview.total === 1 ? '' : 's'}?`, html: `<p>This permanently deletes records dated <strong>${escapeHtml(filters.from)}</strong> through <strong>${escapeHtml(filters.to)}</strong>.</p>`, input: 'text', inputLabel: 'Type DELETE to confirm', inputPlaceholder: 'DELETE', showCancelButton: true, confirmButtonText: 'Delete permanently', confirmButtonColor: '#a13d34', preConfirm: value => { if (value !== 'DELETE') { window.Swal.showValidationMessage('Type DELETE exactly to continue.'); return false; } return true; } });
+        confirmed = result.isConfirmed;
+      } else confirmed = prompt(`Type DELETE to permanently remove ${cleanupPreview.total} bookings.`) === 'DELETE';
+      if (!confirmed) return;
+      const button = $('#cleanup-delete');
+      button.disabled = true;
+      const data = await api('bulk_delete_bookings', { method: 'POST', body: JSON.stringify({ action: 'bulk_delete_bookings', ...filters, expectedCount: cleanupPreview.total, confirmation: 'DELETE' }) });
+      toast(`${data.deleted} booking${data.deleted === 1 ? '' : 's'} deleted`);
+      await loadCleanupPreview();
+    } catch (problem) { invalidateCleanupPreview(); error.textContent = problem.message; }
+  }
+
+  async function exportCleanupCsv() {
+    const error = $('#cleanup-error');
+    error.textContent = '';
+    const button = $('#cleanup-export');
+    try {
+      const filters = cleanupFilters();
+      if (!cleanupPreviewMatches(filters)) throw new Error('Preview the current filters before downloading.');
+      if (cleanupPreview.total < 1) throw new Error('No matching bookings to download.');
+      button.disabled = true;
+      button.textContent = 'Preparing CSV…';
+      const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token }, body: JSON.stringify({ action: 'export_bookings_csv', ...filters }) });
+      if (response.status === 401) { logout(false); throw new Error('Session expired.'); }
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || 'Unable to download the CSV file.'); }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nail-studio-bookings-${filters.from}-to-${filters.to}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`${cleanupPreview.total} booking${cleanupPreview.total === 1 ? '' : 's'} exported`);
+    } catch (problem) { error.textContent = problem.message; }
+    finally { button.textContent = 'Download CSV'; button.disabled = !cleanupPreview || cleanupPreview.total < 1; }
   }
 
   function setAdminMenu(open) {
@@ -666,6 +786,11 @@
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
   if ($('#refresh-calendar')) $('#refresh-calendar').onclick = () => pollBookingsVersion(true);
   if ($('#refresh-data')) $('#refresh-data').onclick = loadDataStatus;
+  $('#cleanup-form')?.addEventListener('submit', loadCleanupPreview);
+  $('#cleanup-delete')?.addEventListener('click', deleteCleanupBookings);
+  $('#cleanup-export')?.addEventListener('click', exportCleanupCsv);
+  document.querySelectorAll('[data-cleanup-months]').forEach(button => button.addEventListener('click', () => setCleanupPreset(button.dataset.cleanupMonths)));
+  $('#cleanup-form')?.addEventListener('change', invalidateCleanupPreview);
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
@@ -676,7 +801,7 @@
   $('#category-form')?.addEventListener('submit', saveCategory);
   $('#settings-form')?.addEventListener('submit', saveSettings);
   if ($('#add-special-closure')) $('#add-special-closure').onclick = addSpecialClosure;
-  if ($('#closure-date')) $('#closure-date').min = localDate(new Date());
+  if ($('#closure-date')) $('#closure-date').min = localDate(salonDate());
   if ($('#logo-file')) $('#logo-file').onchange = event => {
     const file = event.target.files[0];
     if (!file) return;
@@ -688,7 +813,10 @@
     $('#settings-error').textContent = '';
     $('#logo-preview').src = URL.createObjectURL(file);
   };
-  if ($('#today-label')) $('#today-label').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
+  updateSalonClock();
+  setInterval(updateSalonClock, 60000);
+
+  if ($('#cleanup-form')) setCleanupPreset(3, false);
 
   loadPublicBranding();
   if (token) showAdmin();
