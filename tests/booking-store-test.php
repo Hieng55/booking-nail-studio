@@ -28,6 +28,11 @@ $booking=[
 ];
 
 assertSameValue(true,bookingStoreInsert($booking),'Insert failed.');
+$newerBooking=$booking;$newerBooking['id']='newer-id';$newerBooking['code']='NEW456';$newerBooking['createdAt']=date(DATE_ATOM,strtotime('+1 minute'));$newerBooking['updatedAt']=$newerBooking['createdAt'];
+assertSameValue(true,bookingStoreInsert($newerBooking),'Newest-order test insert failed.');
+$newestFirst=bookingStoreAll(['all'=>true,'newestFirst'=>true]);
+assertSameValue('NEW456',$newestFirst[0]['code']??null,'All bookings are not ordered newest first.');
+assertSameValue(true,bookingStoreDelete('newer-id'),'Newest-order test cleanup failed.');
 assertSameValue(true,bookingStoreCodeExists('ABC123'),'Code lookup failed.');
 assertSameValue('Test Guest',bookingStoreFindById('test-id')['name']??null,'ID lookup failed.');
 assertSameValue(1,count(bookingStoreAll(['search'=>'5550100'])),'Phone search failed.');

@@ -166,6 +166,7 @@
     const endInput = $('#admin-end-date');
     const separator = $('#range-separator');
     const toolbar = $('#appointment-toolbar');
+    const all = periodMode === 'all';
     const week = periodMode === 'week';
     const custom = periodMode === 'custom';
     const range = week || custom;
@@ -174,6 +175,9 @@
     currentDate = periodMode === 'month' ? localDate(selected).slice(0, 7) : localDate(selected);
     dateInput.type = periodMode === 'month' ? 'month' : 'date';
     dateInput.value = currentDate;
+    $('.period-dates').hidden = all;
+    $('#prev-day').hidden = all;
+    $('#next-day').hidden = all;
 
     if (week) {
       const end = new Date(selected);
@@ -191,10 +195,11 @@
       currentEndDate = '';
     }
 
-    endInput.hidden = !range;
+    endInput.hidden = all || !range;
     endInput.readOnly = week;
     endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
-    separator.hidden = !range;
+    separator.hidden = all || !range;
+    toolbar.classList.toggle('all-mode', all);
     toolbar.classList.toggle('range-mode', range);
     loadBookings();
   }
@@ -245,7 +250,7 @@
     bookingsLoading = true;
     bookingsReloadPending = false;
     try {
-      const query = searchFilter ? `&search=${encodeURIComponent(searchFilter)}` : periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
+      const query = searchFilter ? `&search=${encodeURIComponent(searchFilter)}` : periodMode === 'all' ? '&all=1' : periodMode === 'month' ? `&month=${currentDate}` : periodMode === 'week' || periodMode === 'custom' ? `&from=${currentDate}&to=${currentEndDate}` : `&date=${currentDate}`;
       const data = await api('bookings', { query });
       currentBookings = data.bookings || [];
       applyBookingFilter();
@@ -280,7 +285,7 @@
     return `$${value}+`;
   }
 
-  function bookingCard(booking) {
+  function bookingCard(booking, compact = false) {
     const status = String(booking.status || 'pending');
     const initial = String(booking.name || '?').trim().charAt(0).toUpperCase();
     const price = bookingPrice(booking);
@@ -288,7 +293,9 @@
     const latestChange = history[history.length - 1];
     const changeNotice = latestChange ? `<div class="customer-change"><strong>Customer updated this Pending appointment (${Number(booking.customerEditCount || history.length)}/3)</strong><span>Previous: ${escapeHtml(formatBookingDate(latestChange.from.date))} at ${escapeHtml(formatTime(latestChange.from.time))}</span><span>Current: ${escapeHtml(formatBookingDate(booking.date))} at ${escapeHtml(formatTime(booking.time))}</span><span>Services: ${(booking.services || []).map(service => escapeHtml(service.name)).join(', ')}</span></div>` : '';
     const actions = `<div class="appt-actions"><label class="status-control"><span>Status</span><select class="status-select" data-id="${escapeHtml(booking.id)}" data-status="${escapeHtml(status)}">${['pending', 'confirmed', 'completed', 'cancelled'].map(option => `<option value="${option}" ${option === status ? 'selected' : ''}>${option[0].toUpperCase() + option.slice(1)}</option>`).join('')}</select></label><button class="edit-booking" data-id="${escapeHtml(booking.id)}">Edit</button><button class="icon-button delete-booking" data-id="${escapeHtml(booking.id)}">Delete</button></div>`;
-    return `<article class="appointment ${escapeHtml(status)}"><div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div>${changeNotice}<div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span class="service-tag">${escapeHtml(service.name)}<b>${escapeHtml(servicePrice(service))}</b></span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}</article>`;
+    const fullDetails=`<div class="appt-card-head"><div class="appt-time"><strong>${formatTime(booking.time)}</strong><small>#${escapeHtml(booking.code)}</small></div></div>${changeNotice}<div class="client"><span class="client-avatar">${escapeHtml(initial)}</span><div class="client-info"><strong>${escapeHtml(booking.name)}</strong>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : '<span>No email provided</span>'}<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a></div></div><div class="appt-services"><div class="appt-service-head"><small>Services</small><span class="appt-price"><small>${escapeHtml(price.label)}</small><strong>${escapeHtml(price.value)}</strong></span></div><div class="service-tags">${(booking.services || []).map(service => `<span class="service-tag">${escapeHtml(service.name)}<b>${escapeHtml(servicePrice(service))}</b></span>`).join('')}</div>${booking.note ? `<p class="appt-note">“${escapeHtml(booking.note)}”</p>` : ''}</div>${actions}`;
+    if(compact)return`<details class="appointment appointment-compact ${escapeHtml(status)}"><summary><span class="compact-visit"><strong>${escapeHtml(formatBookingDate(booking.date))}</strong><small>${escapeHtml(formatTime(booking.time))} · #${escapeHtml(booking.code)}</small></span><span class="compact-client"><strong>${escapeHtml(booking.name)}</strong><small>${escapeHtml(booking.phone)}</small></span><span class="status-badge ${escapeHtml(status)}">${escapeHtml(status)}</span><span class="compact-toggle">View details</span></summary><div class="appointment-expanded">${fullDetails}</div></details>`;
+    return `<article class="appointment ${escapeHtml(status)}">${fullDetails}</article>`;
   }
 
   function formatBookingDate(value) {
@@ -299,7 +306,8 @@
     const active = currentBookings.filter(item => item.status !== 'cancelled');
     const pending = currentBookings.filter(item => item.status === 'pending');
     const revenue = active.reduce((total, item) => total + Number(item.finalTotal ?? item.total ?? 0), 0);
-    const sorted = items.slice().sort(sortBookings);
+    const compact = periodMode === 'all' || Boolean(searchFilter);
+    const sorted = compact ? items.slice() : items.slice().sort(sortBookings);
 
     if (PAGE === 'calendar') updateCalendarStatusCounts();
 
@@ -316,7 +324,9 @@
       const statusText = statusFilter !== 'all' ? `${statusFilter} ` : '';
       const periodLabel = periodMode === 'custom' ? 'date range' : periodMode;
       $('#appointments').innerHTML = `<p class="empty">No ${statusText}appointments for this ${periodLabel}.</p>`;
-    } else if (searchFilter || periodMode !== 'day') {
+    } else if (compact) {
+      $('#appointments').innerHTML = sorted.map(booking => bookingCard(booking, true)).join('');
+    } else if (periodMode !== 'day') {
       const groups = sorted.reduce((all, item) => { if (!all[item.date]) all[item.date] = []; all[item.date].push(item); return all; }, {});
       $('#appointments').innerHTML = Object.entries(groups).map(([date, bookings]) => `<section class="appointment-day"><div class="appointment-date"><strong>${escapeHtml(formatBookingDate(date))}</strong><span>${bookings.length} appointment${bookings.length === 1 ? '' : 's'}</span></div><div class="appointment-list">${bookings.map(bookingCard).join('')}</div></section>`).join('');
     } else {

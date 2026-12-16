@@ -144,7 +144,7 @@ if ($action === 'logout' && $_SERVER['REQUEST_METHOD'] === 'POST') { requireAdmi
 requireAdmin($action !== 'bookings_version');
 if ($action === 'verify') respond(['success' => true,'dataHealth'=>bookingStorageHealth($config)]);
 if ($action === 'bookings_version') respond(['version'=>bookingStoreVersion(),'dataHealth'=>bookingStorageHealth($config)]);
-if ($action === 'bookings') { $date=clean($_GET['date']??'',10);$month=clean($_GET['month']??'',7);$from=clean($_GET['from']??'',10);$to=clean($_GET['to']??'',10);$search=clean($_GET['search']??'',40);$filters=[];if($search!=='')$filters['search']=$search;elseif(validDate($from)&&validDate($to)&&$from<=$to){$filters['from']=$from;$filters['to']=$to;}elseif(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$month))$filters['month']=$month;else$filters['date']=$date;respond(['bookings'=>bookingStoreAll($filters)]); }
+if ($action === 'bookings') { $date=clean($_GET['date']??'',10);$month=clean($_GET['month']??'',7);$from=clean($_GET['from']??'',10);$to=clean($_GET['to']??'',10);$search=clean($_GET['search']??'',40);$all=($_GET['all']??'')==='1';$filters=[];if($search!==''){$filters['search']=$search;$filters['newestFirst']=true;}elseif($all){$filters['all']=true;$filters['newestFirst']=true;}elseif(validDate($from)&&validDate($to)&&$from<=$to){$filters['from']=$from;$filters['to']=$to;}elseif(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$month))$filters['month']=$month;else$filters['date']=$date;respond(['bookings'=>bookingStoreAll($filters)]); }
 if ($action === 'admin_services') respond(['services' => readJson(SERVICES_FILE)]);
 if ($action === 'admin_categories') respond(['categories' => getCategories()]);
 if ($action === 'save_category' && $_SERVER['REQUEST_METHOD'] === 'POST') {

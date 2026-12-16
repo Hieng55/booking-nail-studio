@@ -219,8 +219,10 @@ function bookingStoreAll(array $filters = []): array
         $items = readJson(BOOKINGS_FILE);
         if (($filters['search']??'') !== '') {
             $search=(string)$filters['search'];$codeSearch=strtoupper(ltrim($search,"# \t\n\r\0\x0B"));$phoneSearch=normalizePhone($search);
-            return array_values(array_filter($items,fn($b)=>(($codeSearch!==''&&strpos(strtoupper((string)($b['code']??'')),$codeSearch)!==false)||($phoneSearch!==''&&strpos(normalizePhone((string)($b['phone']??'')),$phoneSearch)!==false))));
+            $items=array_values(array_filter($items,fn($b)=>(($codeSearch!==''&&strpos(strtoupper((string)($b['code']??'')),$codeSearch)!==false)||($phoneSearch!==''&&strpos(normalizePhone((string)($b['phone']??'')),$phoneSearch)!==false))));
+            usort($items,fn($a,$b)=>(strtotime((string)($b['createdAt']??''))?:0)<=>(strtotime((string)($a['createdAt']??''))?:0));return$items;
         }
+        if(!empty($filters['all'])){usort($items,fn($a,$b)=>(strtotime((string)($b['createdAt']??''))?:0)<=>(strtotime((string)($a['createdAt']??''))?:0));return$items;}
         if (($filters['from']??'')!==''&&($filters['to']??'')!=='') return array_values(array_filter($items,fn($b)=>($b['date']??'')>=$filters['from']&&($b['date']??'')<=$filters['to']));
         if (($filters['month']??'')!=='') return array_values(array_filter($items,fn($b)=>strpos((string)($b['date']??''),$filters['month'].'-')===0));
         if (($filters['date']??'')!=='') return array_values(array_filter($items,fn($b)=>($b['date']??'')===$filters['date']));
@@ -234,7 +236,7 @@ function bookingStoreAll(array $filters = []): array
     } elseif (($filters['from']??'')!==''&&($filters['to']??'')!=='') {$where[]='appointment_date BETWEEN ? AND ?';$params[]=$filters['from'];$params[]=$filters['to'];}
     elseif (($filters['month']??'')!=='') {$where[]='appointment_date BETWEEN ? AND ?';$params[]=$filters['month'].'-01';$params[]=date('Y-m-t',strtotime($filters['month'].'-01'));}
     elseif (($filters['date']??'')!=='') {$where[]='appointment_date=?';$params[]=$filters['date'];}
-    $sql='SELECT * FROM nail_bookings'.($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY appointment_date, appointment_time';
+    $order=!empty($filters['newestFirst'])?'created_at DESC':'appointment_date, appointment_time';$sql='SELECT * FROM nail_bookings'.($where?' WHERE '.implode(' AND ',$where):'')." ORDER BY {$order}";
     $statement=$pdo->prepare($sql);$statement->execute($params);return array_map('bookingStoreRow',$statement->fetchAll());
 }
 
