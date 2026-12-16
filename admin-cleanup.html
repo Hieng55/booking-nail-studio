@@ -5,7 +5,7 @@
   <title>Booking Cleanup — Nail Studio Admin</title>
   <script>try{if(sessionStorage.getItem('royal_admin'))document.documentElement.classList.add('admin-session-pending')}catch(_){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=64">
+  <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55"><link rel="stylesheet" href="assets/css/admin.css?v=65">
 </head>
 <body data-admin-page="cleanup">
   <section class="login-screen" id="login-screen"><form class="login-card" id="login-form"><img class="admin-logo" src="assets/images/nail-studio-logo.png" alt="Nail Studio"><p>Nail Studio</p><h1>Staff access</h1><label>Password<input name="password" type="password" autocomplete="current-password" required autofocus></label><div class="error" id="login-error"></div><button type="submit">Sign in</button><a href="/bookings">← Back to website</a></form></section>
@@ -17,7 +17,7 @@
         <div class="cleanup-intro"><div><h2>Delete booking records in bulk</h2><p>Choose a date range and one or more statuses. Always preview the matching records before deleting.</p></div><strong>Permanent action</strong></div>
         <form id="cleanup-form" class="cleanup-card">
           <fieldset><legend>Quick cleanup ranges</legend><div class="cleanup-presets"><button type="button" data-cleanup-preset="all">All booking dates</button><button type="button" data-cleanup-preset="3">Older than 3 months</button><button type="button" data-cleanup-preset="6">Older than 6 months</button><button type="button" data-cleanup-preset="12">Older than 12 months</button></div><small class="cleanup-preset-help" id="cleanup-preset-help">Date limits are loaded from the booking database.</small></fieldset>
-          <div class="cleanup-date-grid"><label>From date<input name="from" type="date" required></label><label>To date<input name="to" type="date" required></label></div>
+          <div class="cleanup-date-grid"><label>From date<input name="from" type="date" required></label><span class="date-range-separator" aria-hidden="true">to</span><label>To date<input name="to" type="date" required></label></div>
           <fieldset><legend>Booking statuses to delete</legend><div class="cleanup-statuses"><label><input name="statuses" type="checkbox" value="pending"><span><strong>Pending</strong><small>Requests not yet confirmed</small></span></label><label><input name="statuses" type="checkbox" value="confirmed"><span><strong>Confirmed</strong><small>Upcoming or accepted bookings</small></span></label><label><input name="statuses" type="checkbox" value="completed" checked><span><strong>Completed</strong><small>Finished appointments</small></span></label><label><input name="statuses" type="checkbox" value="cancelled" checked><span><strong>Cancelled</strong><small>Cancelled appointments</small></span></label></div></fieldset>
           <p class="cleanup-warning">Pending and confirmed records may represent active appointments. Select them only when you are certain they are no longer needed.</p>
           <div class="error" id="cleanup-error"></div><button class="primary cleanup-preview-button" type="submit">Preview matching bookings</button>
@@ -30,6 +30,6 @@
       </section>
     </main>
   </div>
-  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=68" defer></script>
+  <div class="admin-toast" id="admin-toast"></div><script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=69" defer></script>
 </body>
 </html>

@@ -819,6 +819,12 @@
   $('#cleanup-export')?.addEventListener('click', exportCleanupCsv);
   document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.addEventListener('click', () => setCleanupPreset(button.dataset.cleanupPreset)));
   $('#cleanup-form')?.addEventListener('change', event => { if (event.target.name === 'from' || event.target.name === 'to') document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.classList.remove('active')); invalidateCleanupPreview(); clearTimeout(cleanupRefreshTimer); cleanupRefreshTimer = setTimeout(loadCleanupPreview, 250); });
+  document.querySelectorAll('#cleanup-form input[type="date"]').forEach(input => {
+    input.addEventListener('click', openPeriodPicker);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPeriodPicker(event); }
+    });
+  });
   if ($('#add-service')) $('#add-service').onclick = () => openService();
   if ($('#add-category')) $('#add-category').onclick = () => openCategory();
   if ($('#category-existing')) $('#category-existing').onchange = event => { renderCategoryEditor(event.target.value); $('#category-error').textContent = ''; };
