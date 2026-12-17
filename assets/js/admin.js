@@ -205,7 +205,7 @@
     trigger.setAttribute('aria-label', `Choose cleanup date range, ${formatCalendarValue(start)} to ${formatCalendarValue(end)}`);
   }
 
-  function setDate(date) {
+  function setDate(date, shouldLoad = true) {
     const dateInput = $('#admin-date');
     if (!dateInput) return;
     const endInput = $('#admin-end-date');
@@ -240,7 +240,7 @@
     toolbar.classList.toggle('all-mode', all);
     toolbar.classList.toggle('range-mode', range);
     updateDateRangeTrigger(range);
-    loadBookings();
+    if (shouldLoad) loadBookings();
   }
 
   function changePeriod(mode) {
@@ -300,10 +300,10 @@
     const gridStart = new Date(first);
     gridStart.setDate(1 - ((first.getDay() + 6) % 7));
     const days = Array.from({ length: 42 }, (_, index) => { const date = new Date(gridStart); date.setDate(gridStart.getDate() + index); return date; });
-    const rangeStart = start ? dateValue(start) : null;
-    const rangeEnd = end ? dateValue(end) : rangeStart;
     const selectingRange = mode === 'week' || mode === 'custom';
-    const help = mode === 'day' ? 'Choose a date.' : mode === 'month' ? 'Choose any date in the month.' : phase === 'end' ? 'Now choose the end date.' : phase === 'done' ? 'Review the range, then apply.' : 'Choose the start date.';
+    const rangeStart = mode !== 'month' && start ? dateValue(start) : null;
+    const rangeEnd = selectingRange && end ? dateValue(end) : rangeStart;
+    const help = mode === 'day' ? 'Choose a date.' : mode === 'month' ? 'Choose a start date to switch to Date range.' : phase === 'end' ? 'Now choose the end date.' : phase === 'done' ? 'Review the range, then apply.' : 'Choose the start date.';
     const summary = selectingRange ? `<div class="range-calendar-selection"><span class="${phase === 'start' ? 'active' : ''}"><small>Start</small><strong>${start ? escapeHtml(formatCalendarValue(start)) : 'Choose'}</strong></span><i aria-hidden="true">→</i><span class="${phase === 'end' ? 'active' : ''}"><small>End</small><strong>${end ? escapeHtml(formatCalendarValue(end)) : 'Choose'}</strong></span></div>` : '';
     const apply = selectingRange ? `<button class="range-calendar-apply" type="button" data-range-apply ${!start || !end ? 'disabled' : ''}>Apply range</button>` : '';
     element.innerHTML = `${summary}<div class="range-calendar-head"><strong>${escapeHtml(monthLabel)}</strong><div><button type="button" data-range-month="-1" aria-label="Previous month">←</button><button type="button" data-range-month="1" aria-label="Next month">→</button><button type="button" data-range-close aria-label="Close calendar">×</button></div></div><div class="range-calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="range-calendar-days">${days.map(date => { const value = localDate(date); const outside = date.getMonth() !== month.getMonth(); const inRange = rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd; const classes = [outside ? 'outside' : '', inRange ? 'in-range' : '', sameCalendarDay(date, rangeStart) ? 'range-start' : '', sameCalendarDay(date, rangeEnd) ? 'range-end' : '', sameCalendarDay(date, salonDate()) ? 'is-today' : ''].filter(Boolean).join(' '); return `<button type="button" data-range-date="${value}" class="${classes}" aria-label="${escapeHtml(formatCalendarValue(value))}">${date.getDate()}</button>`; }).join('')}</div><p class="range-calendar-help">${help}</p>${apply}`;
@@ -332,8 +332,25 @@
 
   function selectRangeDate(value) {
     if (!rangePicker) return;
-    if (rangePicker.mode === 'day' || rangePicker.mode === 'month') {
+    if (rangePicker.mode === 'day') {
       applyRangeSelection(value, value);
+      return;
+    }
+    if (rangePicker.mode === 'month') {
+      periodMode = 'week';
+      if ($('#admin-period')) $('#admin-period').value = 'week';
+      currentEndDate = '';
+      setDate(dateValue(value), false);
+      currentEndDate = '';
+      $('#admin-end-date').value = '';
+      updateDateRangeTrigger(true);
+      rangePicker.mode = 'week';
+      rangePicker.start = value;
+      rangePicker.end = '';
+      rangePicker.phase = 'end';
+      const selected = dateValue(value);
+      rangePicker.month = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+      renderRangePicker();
       return;
     }
     if (rangePicker.phase === 'start' || rangePicker.phase === 'done') {
