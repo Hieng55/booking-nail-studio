@@ -670,7 +670,7 @@
   async function saveService(event) {
     event.preventDefault();
     const form = event.target;
-    const payload = { action: 'save_service', id: form.elements.id.value, name: form.elements.name.value.trim(), category: form.elements.category.value.trim(), price: Number(form.elements.price.value), priceLabel: form.elements.priceLabel.value.trim(), duration: Number(form.elements.duration.value), active: form.elements.active.checked };
+    const payload = { action: 'save_service', id: form.elements.id.value, name: form.elements.name.value.trim(), category: form.elements.category.value.trim(), description: form.elements.description.value.trim(), price: Number(form.elements.price.value), priceLabel: form.elements.priceLabel.value.trim(), duration: Number(form.elements.duration.value), active: form.elements.active.checked };
     try {
       await api('save_service', { method: 'POST', body: JSON.stringify(payload) });
       $('#service-dialog').close();

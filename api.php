@@ -29,6 +29,7 @@ const BOOKING_RATE_FILE = DATA_DIR . '/booking_rate.json';
 const RECOVERY_RATE_FILE = DATA_DIR . '/recovery_rate.json';
 const SETTINGS_FILE = DATA_DIR . '/settings.json';
 const CATEGORIES_FILE = DATA_DIR . '/categories.json';
+const CATALOG_MIGRATIONS_FILE = DATA_DIR . '/catalog_migrations.json';
 const LOGO_UPLOAD_DIR = __DIR__ . '/assets/uploads';
 
 function respond(array $data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -54,6 +55,30 @@ function consumeRateLimit(string $file,int $window,int $max): int { $now=time();
 function consumeBookingSubmission(array $config): int { return consumeRateLimit(BOOKING_RATE_FILE,max(60,(int)($config['booking_rate_window']??600)),max(1,(int)($config['booking_max_submissions']??5))); }
 function consumeRecoveryAttempt(): int { return consumeRateLimit(RECOVERY_RATE_FILE,900,5); }
 function normalizePhone(string $value): string { return preg_replace('/\D/', '', $value) ?? ''; }
+function applyServiceCatalogMigrations(): void {
+    $version = 'manicure-pedicure-menu-v1';
+    if (in_array($version, readJson(CATALOG_MIGRATIONS_FILE), true)) return;
+    $services = [
+        ['id'=>'classic-manicure','category'=>'Manicures','name'=>'Classic Manicure','price'=>25,'duration'=>30,'active'=>true],
+        ['id'=>'spa-manicure','category'=>'Manicures','name'=>'Spa Manicure','price'=>38,'duration'=>45,'active'=>true],
+        ['id'=>'gel-manicure','category'=>'Manicures','name'=>'Gel Manicure','price'=>35,'duration'=>45,'active'=>true],
+        ['id'=>'classic-pedicure','category'=>'Pedicures','name'=>'Classic Pedicure','description'=>'The essential pedicure for your soles and toes. Soak your feet in a warm, minty bath while your nails are perfectly trimmed and shaped, and your cuticles and calluses are carefully removed. Next, a gentle sugar scrub is applied to exfoliate dead skin. Finally, a light massage with a hot towel completes this perfect pedicure.','price'=>38,'duration'=>45,'active'=>true],
+        ['id'=>'detox-spa-pedicure','category'=>'Pedicures','name'=>'Detox Spa Pedicure','description'=>'This pedicure is perfect for those who prefer to live organically! It uses all-organic products and includes a citrus foot soak, exfoliating sugar scrub, moisturizing mask, hot oil massage, hot stone massage, paraffin treatment for the heels, lotion massage, hot towel wrap, and polish of your choice. Choose your favorite scent: Lavender, Green Tea, Mango, Lemon, Cucumber, Ocean Refresh, Peppermint Swirl, or Tangerine.','price'=>55,'duration'=>60,'active'=>true],
+        ['id'=>'collagen-spa-pedicure','category'=>'Pedicures','name'=>'Collagen Spa Pedicure','description'=>"Immerse yourself in the ultimate luxury with this opulent spa pedicure, featuring premium collagen-rich products for radiant, youthful skin. Begin with a warm, fizzy soak using Collagen Crystals to cleanse and soothe. A thorough callus treatment smooths rough skin, followed by a Collagen Sugar Cane Scrub to exfoliate and renew texture. A Collagen Cream Mask paired with a Collagen Sock deeply hydrates, while a Collagen Muscle-Relaxing Gel, paraffin treatment for the heels, and a hot stone massage ease tension. Enjoy a massage with Collagen Lotion for silky softness, then finish with warm towels. As a special gift, take home a Collagen Serum to maintain your skin's luminous glow. Choose your favorite scent: Jasmine, Olive, Lemon, Lavender, Milk & Honey, or Cherry Blossom.",'price'=>65,'duration'=>75,'active'=>true],
+        ['id'=>'signature-herbal-spa','category'=>'Pedicures','name'=>'Signature Herbal Spa','description'=>'Our botanical herbal spa foot bath is a relaxing sensory experience. It includes your choice of custom-made herbal products from our menu of herbs for a soothing and rejuvenating treatment. Enjoy a new luxury experience with dry rose, dry orange, sugar scrubs, and collagen serum. The combination of lemongrass oils helps moisturize and soften dry or chapped skin. A massage with candle wax, hot steam, and buttercream elements provides added benefits by balancing pH levels and reducing dryness. Finish with nourishing therapy socks, lotion for the heels, warm towels, and your choice of polish.','price'=>75,'duration'=>90,'active'=>true],
+        ['id'=>'gel-polish-pedicure-addon','category'=>'Pedicures','name'=>'Gel Polish Add-on','price'=>12,'duration'=>15,'active'=>true],
+    ];
+    $servicesUpdated = mutateJson(SERVICES_FILE, function(array $items) use ($services): array {
+        $ids = array_map(fn($item) => (string)($item['id'] ?? ''), $items);
+        $missing = array_values(array_filter($services, fn($service) => !in_array($service['id'], $ids, true)));
+        return array_merge($missing, $items);
+    });
+    $categoriesUpdated = mutateJson(CATEGORIES_FILE, function(array $items): array {
+        $missing = array_values(array_filter(['Manicures','Pedicures'], fn($category) => !in_array($category, $items, true)));
+        return array_values(array_merge($missing, $items));
+    });
+    if ($servicesUpdated && $categoriesUpdated) mutateJson(CATALOG_MIGRATIONS_FILE, function(array $versions) use ($version): array { if (!in_array($version, $versions, true)) $versions[] = $version; return array_values($versions); });
+}
 require_once __DIR__ . '/booking-store.php';
 function bookingStorageHealth(array $config): array { return bookingStoreHealth($config); }
 function validDate(string $date): bool { $d = DateTime::createFromFormat('Y-m-d', $date); return $d && $d->format('Y-m-d') === $date; }
@@ -75,6 +100,7 @@ function telegram(array $config, string $message): bool {
 }
 
 if (!is_dir(DATA_DIR)) mkdir(DATA_DIR, 0755, true);
+applyServiceCatalogMigrations();
 bookingStoreInitialize();
 $body = $_SERVER['REQUEST_METHOD'] === 'POST' ? input() : [];
 $action = $_GET['action'] ?? $body['action'] ?? '';
@@ -207,7 +233,7 @@ if ($action === 'update_booking_details' && $_SERVER['REQUEST_METHOD'] === 'POST
     if(!$result['ok'])respond(['message'=>'Unable to update appointment.'],500);if(!$result['found'])respond(['message'=>'Appointment not found.'],404);respond(['success'=>true]);
 }
 if ($action === 'delete_booking' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id=clean($body['id']??'',40);if(!bookingStoreDelete($id))respond(['message'=>'Unable to delete appointment.'],500);respond(['success'=>true]); }
-if ($action === 'save_service' && $_SERVER['REQUEST_METHOD'] === 'POST') { $name=clean($body['name']??'',120);$category=clean($body['category']??'',80);$price=(float)($body['price']??0);$duration=(int)($body['duration']??30);if($name===''||$category===''||$price<0||$duration<5)respond(['message'=>'Please complete all service fields.'],422);if(!in_array($category,getCategories(),true))respond(['message'=>'Please choose a valid category.'],422);$id=clean($body['id']??'',80)?:strtolower(trim(preg_replace('/[^a-z0-9]+/i','-',$name),'-')).'-'.substr(bin2hex(random_bytes(2)),0,4);$service=['id'=>$id,'category'=>$category,'name'=>$name,'price'=>$price,'priceLabel'=>clean($body['priceLabel']??'',20),'duration'=>$duration,'active'=>(bool)($body['active']??true)];$ok=mutateJson(SERVICES_FILE,function($items)use($id,$service){$found=false;foreach($items as &$item)if((string)$item['id']===$id){$item=$service;$found=true;}if(!$found)$items[]=$service;return $items;});if(!$ok)respond(['message'=>'Unable to save service.'],500);respond(['success'=>true,'service'=>$service]); }
+if ($action === 'save_service' && $_SERVER['REQUEST_METHOD'] === 'POST') { $name=clean($body['name']??'',120);$category=clean($body['category']??'',80);$description=clean($body['description']??'',1600);$price=(float)($body['price']??0);$duration=(int)($body['duration']??30);if($name===''||$category===''||$price<0||$duration<5)respond(['message'=>'Please complete all service fields.'],422);if(!in_array($category,getCategories(),true))respond(['message'=>'Please choose a valid category.'],422);$id=clean($body['id']??'',80)?:strtolower(trim(preg_replace('/[^a-z0-9]+/i','-',$name),'-')).'-'.substr(bin2hex(random_bytes(2)),0,4);$service=['id'=>$id,'category'=>$category,'name'=>$name,'description'=>$description,'price'=>$price,'priceLabel'=>clean($body['priceLabel']??'',20),'duration'=>$duration,'active'=>(bool)($body['active']??true)];$ok=mutateJson(SERVICES_FILE,function($items)use($id,$service){$found=false;foreach($items as &$item)if((string)$item['id']===$id){$item=$service;$found=true;}if(!$found)$items[]=$service;return $items;});if(!$ok)respond(['message'=>'Unable to save service.'],500);respond(['success'=>true,'service'=>$service]); }
 if ($action === 'delete_service' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id=clean($body['id']??'',80);$ok=mutateJson(SERVICES_FILE,fn($items)=>array_values(array_filter($items,fn($s)=>(string)$s['id']!==$id)));if(!$ok)respond(['message'=>'Unable to delete service.'],500);respond(['success'=>true]); }
 if ($action === 'toggle_service' && $_SERVER['REQUEST_METHOD'] === 'POST') { $id=clean((string)($body['id']??''),80);$active=(bool)($body['active']??false);$found=false;$ok=mutateJson(SERVICES_FILE,function($items)use($id,$active,&$found){foreach($items as &$item)if((string)($item['id']??'')===$id){$item['active']=$active;$found=true;break;}return $items;});if(!$ok)respond(['message'=>'Unable to update service.'],500);if(!$found)respond(['message'=>'Service not found.'],404);respond(['success'=>true,'active'=>$active]); }
 respond(['message' => 'Not found'], 404);

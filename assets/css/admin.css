@@ -184,3 +184,7 @@ button,a,input,select,textarea,summary,label,[role="button"]{touch-action:manipu
 .cleanup-date-grid{grid-template-columns:minmax(0,1fr)}
 .cleanup-range-trigger{max-width:500px}
 @media(max-width:600px){.cleanup-range-trigger{max-width:none}}
+
+/* Service description editor */
+#service-form textarea{width:100%;min-height:120px;padding:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:14px Jost,sans-serif;line-height:1.5;resize:vertical;outline:none;text-transform:none;letter-spacing:0}
+#service-form textarea:focus{border-color:var(--gold);box-shadow:0 0 0 2px #aa7d3e22}
