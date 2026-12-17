@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Forum&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/vendor/sweetalert2/sweetalert2.min.css?v=55">
-  <link rel="stylesheet" href="assets/css/admin.css?v=71">
+  <link rel="stylesheet" href="assets/css/admin.css?v=72">
 </head>
 <body data-admin-page="calendar">
   <section class="login-screen" id="login-screen">
@@ -31,7 +31,7 @@
       <header><div><p class="eyebrow">Salon dashboard</p><h1>Calendar</h1></div><div class="today" id="today-label"></div></header>
       <section class="calendar-home" aria-label="Appointment calendar">
         <div class="toolbar calendar-toolbar" id="appointment-toolbar">
-          <select id="admin-period" aria-label="View appointments by period"><option value="all" selected>All — newest first</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="custom">Custom range</option></select>
+          <select id="admin-period" aria-label="View appointments by period"><option value="all" selected>All — newest first</option><option value="day">Day</option><option value="week">Date range</option><option value="month">Month</option></select>
           <button id="prev-day" type="button" aria-label="Previous period">←</button>
           <div class="period-dates"><button class="date-range-trigger" id="admin-date-range-trigger" type="button" aria-label="Choose appointment date"><span><small id="admin-date-start-label">Start</small><strong id="admin-date-start-value">—</strong></span><i id="admin-date-range-arrow" aria-hidden="true">→</i><span id="admin-date-end-display"><small>End</small><strong id="admin-date-end-value">—</strong></span><b aria-hidden="true">▦</b></button><input type="date" id="admin-date" aria-label="Choose date" hidden><input type="date" id="admin-end-date" aria-label="End date" hidden readonly></div>
           <button id="next-day" type="button" aria-label="Next period">→</button>
@@ -60,6 +60,6 @@
     </form>
   </dialog>
   <div class="admin-toast" id="admin-toast"></div>
-  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=75" defer></script>
+  <script src="assets/vendor/sweetalert2/sweetalert2.all.min.js?v=55" defer></script><script src="assets/js/admin.js?v=76" defer></script>
 </body>
 </html>

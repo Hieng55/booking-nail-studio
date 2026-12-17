@@ -186,13 +186,23 @@
     const trigger = $('#admin-date-range-trigger');
     if (!trigger) return;
     const month = periodMode === 'month';
-    const week = periodMode === 'week';
-    $('#admin-date-start-label').textContent = month ? 'Month' : week ? 'Week starts' : range ? 'Start' : 'Date';
+    $('#admin-date-start-label').textContent = month ? 'Month' : range ? 'Start' : 'Date';
     $('#admin-date-start-value').textContent = formatCalendarValue(currentDate, month);
     $('#admin-date-range-arrow').hidden = !range;
     $('#admin-date-end-display').hidden = !range;
     if (range) $('#admin-date-end-value').textContent = formatCalendarValue(currentEndDate);
     trigger.setAttribute('aria-label', range ? `Choose date range, ${formatCalendarValue(currentDate)} to ${formatCalendarValue(currentEndDate)}` : `Choose ${month ? 'month' : 'date'}, ${formatCalendarValue(currentDate, month)}`);
+  }
+
+  function updateCleanupRangeTrigger() {
+    const trigger = $('#cleanup-date-range-trigger');
+    const form = $('#cleanup-form');
+    if (!trigger || !form) return;
+    const start = form.elements.from.value;
+    const end = form.elements.to.value;
+    $('#cleanup-date-start-value').textContent = formatCalendarValue(start);
+    $('#cleanup-date-end-value').textContent = formatCalendarValue(end);
+    trigger.setAttribute('aria-label', `Choose cleanup date range, ${formatCalendarValue(start)} to ${formatCalendarValue(end)}`);
   }
 
   function setDate(date) {
@@ -204,7 +214,7 @@
     const week = periodMode === 'week';
     const custom = periodMode === 'custom';
     const range = week || custom;
-    const selected = week ? weekStart(date) : new Date(date);
+    const selected = new Date(date);
 
     currentDate = periodMode === 'month' ? localDate(selected).slice(0, 7) : localDate(selected);
     dateInput.type = periodMode === 'month' ? 'month' : 'date';
@@ -214,12 +224,7 @@
     $('#prev-day').hidden = all;
     $('#next-day').hidden = all;
 
-    if (week) {
-      const end = new Date(selected);
-      end.setDate(end.getDate() + 6);
-      currentEndDate = localDate(end);
-      endInput.value = currentEndDate;
-    } else if (custom) {
+    if (week || custom) {
       if (!currentEndDate || currentEndDate < currentDate) {
         const end = new Date(selected);
         end.setDate(end.getDate() + 6);
@@ -231,7 +236,7 @@
     }
 
     endInput.readOnly = true;
-    endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
+    endInput.setAttribute('aria-label', 'End date');
     toolbar.classList.toggle('all-mode', all);
     toolbar.classList.toggle('range-mode', range);
     updateDateRangeTrigger(range);
@@ -241,20 +246,20 @@
   function changePeriod(mode) {
     const base = currentDate ? dateValue(currentDate) : salonDate();
     periodMode = mode;
-    if (mode === 'custom') currentEndDate = '';
+    if (mode === 'week' || mode === 'custom') currentEndDate = '';
     setDate(base);
   }
 
   function shiftPeriod(amount) {
     const base = dateValue(currentDate);
     if (periodMode === 'month') base.setMonth(base.getMonth() + amount);
-    else if (periodMode === 'custom') {
+    else if (periodMode === 'week' || periodMode === 'custom') {
       const end = dateValue(currentEndDate);
       const length = Math.max(1, Math.round((end - base) / 86400000) + 1);
       base.setDate(base.getDate() + amount * length);
       end.setDate(end.getDate() + amount * length);
       currentEndDate = localDate(end);
-    } else base.setDate(base.getDate() + amount * (periodMode === 'week' ? 7 : 1));
+    } else base.setDate(base.getDate() + amount);
     setDate(base);
   }
 
@@ -297,9 +302,10 @@
     const days = Array.from({ length: 42 }, (_, index) => { const date = new Date(gridStart); date.setDate(gridStart.getDate() + index); return date; });
     const rangeStart = start ? dateValue(start) : null;
     const rangeEnd = end ? dateValue(end) : rangeStart;
-    const help = mode === 'week' ? 'Choose any date to select its full week.' : mode === 'day' ? 'Choose a date.' : mode === 'month' ? 'Choose any date in the month.' : phase === 'end' ? 'Now choose the end date.' : phase === 'done' ? 'Review the range, then apply.' : 'Choose the start date.';
-    const summary = mode === 'custom' ? `<div class="range-calendar-selection"><span class="${phase === 'start' ? 'active' : ''}"><small>Start</small><strong>${start ? escapeHtml(formatCalendarValue(start)) : 'Choose'}</strong></span><i aria-hidden="true">→</i><span class="${phase === 'end' ? 'active' : ''}"><small>End</small><strong>${end ? escapeHtml(formatCalendarValue(end)) : 'Choose'}</strong></span></div>` : '';
-    const apply = mode === 'custom' ? `<button class="range-calendar-apply" type="button" data-range-apply ${!start || !end ? 'disabled' : ''}>Apply range</button>` : '';
+    const selectingRange = mode === 'week' || mode === 'custom';
+    const help = mode === 'day' ? 'Choose a date.' : mode === 'month' ? 'Choose any date in the month.' : phase === 'end' ? 'Now choose the end date.' : phase === 'done' ? 'Review the range, then apply.' : 'Choose the start date.';
+    const summary = selectingRange ? `<div class="range-calendar-selection"><span class="${phase === 'start' ? 'active' : ''}"><small>Start</small><strong>${start ? escapeHtml(formatCalendarValue(start)) : 'Choose'}</strong></span><i aria-hidden="true">→</i><span class="${phase === 'end' ? 'active' : ''}"><small>End</small><strong>${end ? escapeHtml(formatCalendarValue(end)) : 'Choose'}</strong></span></div>` : '';
+    const apply = selectingRange ? `<button class="range-calendar-apply" type="button" data-range-apply ${!start || !end ? 'disabled' : ''}>Apply range</button>` : '';
     element.innerHTML = `${summary}<div class="range-calendar-head"><strong>${escapeHtml(monthLabel)}</strong><div><button type="button" data-range-month="-1" aria-label="Previous month">←</button><button type="button" data-range-month="1" aria-label="Next month">→</button><button type="button" data-range-close aria-label="Close calendar">×</button></div></div><div class="range-calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="range-calendar-days">${days.map(date => { const value = localDate(date); const outside = date.getMonth() !== month.getMonth(); const inRange = rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd; const classes = [outside ? 'outside' : '', inRange ? 'in-range' : '', sameCalendarDay(date, rangeStart) ? 'range-start' : '', sameCalendarDay(date, rangeEnd) ? 'range-end' : '', sameCalendarDay(date, salonDate()) ? 'is-today' : ''].filter(Boolean).join(' '); return `<button type="button" data-range-date="${value}" class="${classes}" aria-label="${escapeHtml(formatCalendarValue(value))}">${date.getDate()}</button>`; }).join('')}</div><p class="range-calendar-help">${help}</p>${apply}`;
     element.querySelectorAll('[data-range-month]').forEach(button => button.onclick = () => { rangePicker.month.setMonth(rangePicker.month.getMonth() + Number(button.dataset.rangeMonth)); renderRangePicker(); });
     element.querySelector('[data-range-close]').onclick = closeRangePicker;
@@ -317,6 +323,7 @@
       currentEndDate = end;
       setDate(dateValue(start));
     } else {
+      updateCleanupRangeTrigger();
       startInput.dispatchEvent(new Event('change', { bubbles: true }));
       endInput.dispatchEvent(new Event('change', { bubbles: true }));
     }
@@ -327,13 +334,6 @@
     if (!rangePicker) return;
     if (rangePicker.mode === 'day' || rangePicker.mode === 'month') {
       applyRangeSelection(value, value);
-      return;
-    }
-    if (rangePicker.mode === 'week') {
-      const start = weekStart(dateValue(value));
-      const end = new Date(start);
-      end.setDate(end.getDate() + 6);
-      applyRangeSelection(localDate(start), localDate(end));
       return;
     }
     if (rangePicker.phase === 'start' || rangePicker.phase === 'done') {
@@ -362,7 +362,7 @@
     element.setAttribute('aria-label', 'Choose date range');
     document.body.appendChild(element);
     const selectedDate = dateValue(selected);
-    rangePicker = { element, anchor, startInput, endInput, mode, context, phase: mode === 'custom' ? 'start' : phase, start: startInput.value, end: endInput.value, month: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1, 12) };
+    rangePicker = { element, anchor, startInput, endInput, mode, context, phase: mode === 'week' || mode === 'custom' ? 'start' : phase, start: startInput.value, end: endInput.value, month: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1, 12) };
     renderRangePicker();
     anchor.blur();
     (element.querySelector('.range-start') || element.querySelector('[data-range-date]'))?.focus({ preventScroll: true });
@@ -858,6 +858,7 @@
       form.elements.to.value = cutoffValue;
     }
     document.querySelectorAll('[data-cleanup-preset]').forEach(button => button.classList.toggle('active', button.dataset.cleanupPreset === String(preset)));
+    updateCleanupRangeTrigger();
     invalidateCleanupPreview();
     if (preview) loadCleanupPreview();
   }
@@ -990,6 +991,7 @@
       }
     });
   });
+  if ($('#cleanup-date-range-trigger')) $('#cleanup-date-range-trigger').onclick = event => { const form=$('#cleanup-form'); openRangePicker({ anchor:event.currentTarget,startInput:form.elements.from,endInput:form.elements.to,mode:'custom',context:'cleanup' }); };
   document.addEventListener('click', event => {
     if (!rangePicker) return;
     const path = event.composedPath();
