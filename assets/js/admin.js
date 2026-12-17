@@ -985,7 +985,9 @@
     });
   });
   document.addEventListener('click', event => {
-    if (rangePicker && !event.composedPath().includes(rangePicker.element) && event.target !== rangePicker.startInput && event.target !== rangePicker.endInput) closeRangePicker();
+    if (!rangePicker) return;
+    const path = event.composedPath();
+    if (!path.includes(rangePicker.element) && !path.includes(rangePicker.anchor) && event.target !== rangePicker.startInput && event.target !== rangePicker.endInput) closeRangePicker();
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRangePicker(); });
   window.addEventListener('resize', positionRangePicker);
