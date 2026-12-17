@@ -13,7 +13,8 @@ $config = $configPresent ? require $configFile : [
     'telegram_chat_id' => '',
     'timezone' => 'America/New_York',
 ];
-date_default_timezone_set($config['timezone'] ?? 'America/New_York');
+const SALON_TIME_ZONE = 'America/New_York';
+date_default_timezone_set(SALON_TIME_ZONE);
 session_name('royal_nails_admin');
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
@@ -37,6 +38,7 @@ function readJson(string $file): array { if (!file_exists($file)) return []; $ha
 function writeJson(string $file, array $data): bool { if (!is_dir(dirname($file))) mkdir(dirname($file), 0755, true); $handle = fopen($file, 'c+'); if (!$handle) return false; flock($handle, LOCK_EX); ftruncate($handle, 0); rewind($handle); $ok = fwrite($handle, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !== false; fflush($handle); flock($handle, LOCK_UN); fclose($handle); return $ok; }
 function mutateJson(string $file, callable $mutator, bool $backup = false): bool { if (!is_dir(dirname($file))) mkdir(dirname($file), 0755, true); $handle = fopen($file, 'c+'); if (!$handle) return false; if (!flock($handle, LOCK_EX)) { fclose($handle); return false; } rewind($handle); $raw = stream_get_contents($handle); $data = json_decode($raw ?: '[]', true); if (!is_array($data)) $data = []; $updated = $mutator($data); if (!is_array($updated)) { flock($handle, LOCK_UN); fclose($handle); return false; } if ($backup && trim((string)$raw) !== '') @file_put_contents(preg_replace('/\.json$/', '.backup.json', $file), $raw, LOCK_EX); $encoded = json_encode($updated, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ftruncate($handle, 0); rewind($handle); $ok = $encoded !== false && fwrite($handle, $encoded) !== false; fflush($handle); flock($handle, LOCK_UN); fclose($handle); if ($ok && $file === BOOKINGS_FILE) @file_put_contents(BOOKINGS_VERSION_FILE, sprintf('%.6F', microtime(true)), LOCK_EX); return $ok; }
 function clean(string $value, int $max = 200): string { return mb_substr(trim(strip_tags($value)), 0, $max); }
+function salonClock(): array { return ['serverNow'=>date(DATE_ATOM),'serverEpochMs'=>(int)round(microtime(true)*1000),'today'=>date('Y-m-d'),'todayDay'=>(int)date('w'),'timezone'=>date_default_timezone_get(),'timezoneName'=>date('T')]; }
 function destroyAdminSession(): void { $_SESSION = []; if (ini_get('session.use_cookies')) { $params = session_get_cookie_params(); setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']); } session_destroy(); }
 function requireAdmin(bool $touchActivity = true): void { global $config; $token = (string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? ''); $now = time(); $idle = max(300, (int)($config['session_idle_timeout'] ?? 1800)); $absolute = max($idle, (int)($config['session_absolute_timeout'] ?? 28800)); $expired = empty($_SESSION['login_time']) || empty($_SESSION['last_activity']) || $now - (int)$_SESSION['last_activity'] > $idle || $now - (int)$_SESSION['login_time'] > $absolute; if ($expired || empty($_SESSION['admin_token']) || $token === '' || !hash_equals((string)$_SESSION['admin_token'], $token)) { if ($expired && session_status() === PHP_SESSION_ACTIVE) destroyAdminSession(); respond(['message' => $expired ? 'Session expired.' : 'Unauthorized'], 401); } if ($touchActivity) $_SESSION['last_activity'] = $now; }
 function loginAttemptKey(): string { return hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')); }
@@ -78,7 +80,7 @@ $body = $_SERVER['REQUEST_METHOD'] === 'POST' ? input() : [];
 $action = $_GET['action'] ?? $body['action'] ?? '';
 
 if ($action === 'services') { $services = array_values(array_filter(readJson(SERVICES_FILE), fn($s) => ($s['active'] ?? true) === true)); respond(['services' => $services]); }
-if ($action === 'settings') respond(['settings' => getSettings(), 'today' => date('Y-m-d'), 'todayDay' => (int)date('w'), 'timezone' => date_default_timezone_get()]);
+if ($action === 'settings') respond(array_merge(['settings' => getSettings()], salonClock()));
 
 if ($action === 'availability') {
     $date = clean($_GET['date'] ?? '', 10); if (!validDate($date)) respond(['message' => 'Invalid date'], 422);
@@ -142,8 +144,8 @@ if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($action === 'logout' && $_SERVER['REQUEST_METHOD'] === 'POST') { requireAdmin(); destroyAdminSession(); respond(['success' => true]); }
 
 requireAdmin($action !== 'bookings_version');
-if ($action === 'verify') respond(['success' => true,'dataHealth'=>bookingStorageHealth($config)]);
-if ($action === 'bookings_version') respond(['version'=>bookingStoreVersion(),'dataHealth'=>bookingStorageHealth($config)]);
+if ($action === 'verify') respond(array_merge(['success' => true,'dataHealth'=>bookingStorageHealth($config)],salonClock()));
+if ($action === 'bookings_version') respond(array_merge(['version'=>bookingStoreVersion(),'dataHealth'=>bookingStorageHealth($config)],salonClock()));
 if ($action === 'bookings') { $date=clean($_GET['date']??'',10);$month=clean($_GET['month']??'',7);$from=clean($_GET['from']??'',10);$to=clean($_GET['to']??'',10);$search=clean($_GET['search']??'',40);$all=($_GET['all']??'')==='1';$filters=[];if($search!==''){$filters['search']=$search;$filters['newestFirst']=true;}elseif($all){$filters['all']=true;$filters['newestFirst']=true;}elseif(validDate($from)&&validDate($to)&&$from<=$to){$filters['from']=$from;$filters['to']=$to;}elseif(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$month))$filters['month']=$month;else$filters['date']=$date;respond(['bookings'=>bookingStoreAll($filters)]); }
 if ($action === 'admin_services') respond(['services' => readJson(SERVICES_FILE)]);
 if ($action === 'admin_categories') respond(['categories' => getCategories()]);

@@ -7,12 +7,24 @@
   const $ = selector => document.querySelector(selector);
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  let salonServerEpochMs = null;
+  let salonClockStartedAt = 0;
+  const syncSalonClock = data => {
+    const epoch = Number(data?.serverEpochMs);
+    if (!Number.isFinite(epoch) || epoch <= 0) return false;
+    salonServerEpochMs = epoch;
+    salonClockStartedAt = performance.now();
+    return true;
+  };
+  const salonNow = () => salonServerEpochMs === null ? null : new Date(salonServerEpochMs + (performance.now() - salonClockStartedAt));
   const salonDate = () => {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    const now = salonNow();
+    if (!now) throw new Error('Salon clock is not synchronized.');
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
     return new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00`);
   };
-  const salonDateTime = (date = new Date(), options = {}) => new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, ...options }).format(date);
-  const updateSalonClock = () => { if ($('#today-label')) $('#today-label').textContent = salonDateTime(new Date(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); };
+  const salonDateTime = (date, options = {}) => new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, ...options }).format(date || salonNow());
+  const updateSalonClock = () => { const now=salonNow(); if ($('#today-label')&&now) $('#today-label').textContent = salonDateTime(now, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); };
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DEFAULT_LOGO = 'assets/images/nail-studio-logo.png';
 
@@ -65,7 +77,7 @@
   async function loadPublicBranding() {
     try {
       const response = await fetch(`${API}?action=settings`, { headers: { Accept: 'application/json' } });
-      if (response.ok) applyAdminBranding((await response.json()).settings || {});
+      if (response.ok) { const data=await response.json(); syncSalonClock(data); updateSalonClock(); applyAdminBranding(data.settings || {}); }
     } catch (_) {}
   }
 
@@ -139,6 +151,8 @@
   async function showAdmin() {
     try {
       const verification = await api('verify');
+      if (!syncSalonClock(verification)) throw new Error('Unable to synchronize salon time.');
+      updateSalonClock();
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       document.documentElement.classList.remove('admin-session-pending');
@@ -349,7 +363,7 @@
       currentBookings = data.bookings || [];
       applyBookingFilter();
       const stamp = $('#calendar-last-updated');
-      if (stamp) stamp.textContent = `Last updated ${salonDateTime(new Date(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
+      if (stamp) stamp.textContent = `Last updated ${salonDateTime(salonNow(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
     } catch (error) {
       $('#appointments').innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
     } finally { bookingsLoading = false; if (bookingsReloadPending) { bookingsReloadPending = false; loadBookings(); } }
@@ -359,6 +373,8 @@
     if (PAGE !== 'calendar' || document.visibilityState !== 'visible' || document.querySelector('dialog[open]') || bookingsLoading) return;
     try {
       const data = await api('bookings_version');
+      syncSalonClock(data);
+      updateSalonClock();
       renderDataHealthNotice(data.dataHealth);
       if (force || (bookingsVersion && data.version !== bookingsVersion)) await loadBookings();
       bookingsVersion = data.version || '';
@@ -736,7 +752,7 @@
       card.classList.add(storage.state);
       renderDataHealthNotice(storage);
       $('#data-files').innerHTML = data.files.map(file => `<tr><td><strong>${escapeHtml(file.label)}</strong></td><td><span class="data-file-state ${file.exists ? 'ready' : 'missing'}">${file.exists ? 'Available' : 'Missing'}</span></td><td>${file.records}</td><td>${formatBytes(file.bytes)}</td><td>${file.updatedAt ? escapeHtml(salonDateTime(new Date(file.updatedAt), { dateStyle: 'medium', timeStyle: 'short' })) : '—'}</td></tr>`).join('');
-      $('#data-updated').textContent = `Checked ${salonDateTime(new Date(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
+      $('#data-updated').textContent = `Checked ${salonDateTime(salonNow(), { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })}`;
     } catch (error) { wrap.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`; }
   }
 
@@ -972,7 +988,6 @@
     $('#settings-error').textContent = '';
     $('#logo-preview').src = URL.createObjectURL(file);
   };
-  updateSalonClock();
   setInterval(updateSalonClock, 60000);
 
   loadPublicBranding();
