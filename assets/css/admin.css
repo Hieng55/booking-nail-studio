@@ -154,3 +154,18 @@ button,a,input,select,textarea,summary,label,[role="button"]{touch-action:manipu
   .period-dates input{width:100%;min-width:0;padding-inline:7px}
   .date-range-separator{min-width:20px}
 }
+
+/* One calendar-only control for single dates and ranges. */
+.date-range-trigger{width:min(500px,100%);min-height:54px;padding:8px 13px!important;border:1px solid var(--line)!important;border-radius:11px;background:var(--paper)!important;color:var(--ink)!important;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer}
+.date-range-trigger>span{display:grid;flex:1;min-width:0;gap:2px}
+.date-range-trigger small{color:var(--muted);font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.date-range-trigger strong{overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:500;white-space:nowrap}
+.date-range-trigger>i{flex:0 0 auto;color:var(--gold);font-size:18px;font-style:normal}
+.date-range-trigger>b{flex:0 0 auto;color:var(--gold);font-size:20px;font-weight:400}
+.date-range-trigger:focus-visible{outline:3px solid #aa7d3e33;outline-offset:2px}
+@media(max-width:600px){
+  .calendar-toolbar.range-mode .period-dates{grid-template-columns:minmax(0,1fr)}
+  .date-range-trigger{width:100%;min-height:60px;padding:8px 11px!important;gap:8px}
+  .date-range-trigger small{font-size:10px}
+  .date-range-trigger strong{font-size:14px}
+}

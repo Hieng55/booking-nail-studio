@@ -175,11 +175,30 @@
     return start;
   }
 
+  function formatCalendarValue(value, monthOnly = false) {
+    const parts = String(value).split('-').map(Number);
+    if (parts.length < 2 || !parts[0] || !parts[1]) return '—';
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] || 1, 16));
+    return new Intl.DateTimeFormat('en-US', { timeZone: SALON_TIME_ZONE, ...(monthOnly ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }) }).format(date);
+  }
+
+  function updateDateRangeTrigger(range) {
+    const trigger = $('#admin-date-range-trigger');
+    if (!trigger) return;
+    const month = periodMode === 'month';
+    const week = periodMode === 'week';
+    $('#admin-date-start-label').textContent = month ? 'Month' : week ? 'Week starts' : range ? 'Start' : 'Date';
+    $('#admin-date-start-value').textContent = formatCalendarValue(currentDate, month);
+    $('#admin-date-range-arrow').hidden = !range;
+    $('#admin-date-end-display').hidden = !range;
+    if (range) $('#admin-date-end-value').textContent = formatCalendarValue(currentEndDate);
+    trigger.setAttribute('aria-label', range ? `Choose date range, ${formatCalendarValue(currentDate)} to ${formatCalendarValue(currentEndDate)}` : `Choose ${month ? 'month' : 'date'}, ${formatCalendarValue(currentDate, month)}`);
+  }
+
   function setDate(date) {
     const dateInput = $('#admin-date');
     if (!dateInput) return;
     const endInput = $('#admin-end-date');
-    const separator = $('#range-separator');
     const toolbar = $('#appointment-toolbar');
     const all = periodMode === 'all';
     const week = periodMode === 'week';
@@ -211,12 +230,11 @@
       currentEndDate = '';
     }
 
-    endInput.hidden = all || !range;
     endInput.readOnly = true;
     endInput.setAttribute('aria-label', week ? 'End of week' : 'End date');
-    separator.hidden = all || !range;
     toolbar.classList.toggle('all-mode', all);
     toolbar.classList.toggle('range-mode', range);
+    updateDateRangeTrigger(range);
     loadBookings();
   }
 
@@ -279,7 +297,8 @@
     const days = Array.from({ length: 42 }, (_, index) => { const date = new Date(gridStart); date.setDate(gridStart.getDate() + index); return date; });
     const rangeStart = start ? dateValue(start) : null;
     const rangeEnd = end ? dateValue(end) : rangeStart;
-    element.innerHTML = `<div class="range-calendar-head"><strong>${escapeHtml(monthLabel)}</strong><div><button type="button" data-range-month="-1" aria-label="Previous month">←</button><button type="button" data-range-month="1" aria-label="Next month">→</button><button type="button" data-range-close aria-label="Close calendar">×</button></div></div><div class="range-calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="range-calendar-days">${days.map(date => { const value = localDate(date); const outside = date.getMonth() !== month.getMonth(); const inRange = rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd; const classes = [outside ? 'outside' : '', inRange ? 'in-range' : '', sameCalendarDay(date, rangeStart) ? 'range-start' : '', sameCalendarDay(date, rangeEnd) ? 'range-end' : '', sameCalendarDay(date, salonDate()) ? 'is-today' : ''].filter(Boolean).join(' '); return `<button type="button" data-range-date="${value}" class="${classes}" aria-label="${escapeHtml(salonDateTime(date, { dateStyle: 'long' }))}">${date.getDate()}</button>`; }).join('')}</div><p class="range-calendar-help">${mode === 'week' ? 'Choose any date to select its full week.' : phase === 'end' ? 'Choose the end date.' : 'Choose the start date.'}</p>`;
+    const help = mode === 'week' ? 'Choose any date to select its full week.' : mode === 'day' ? 'Choose a date.' : mode === 'month' ? 'Choose any date in the month.' : phase === 'end' ? 'Choose the end date.' : 'Choose the start date.';
+    element.innerHTML = `<div class="range-calendar-head"><strong>${escapeHtml(monthLabel)}</strong><div><button type="button" data-range-month="-1" aria-label="Previous month">←</button><button type="button" data-range-month="1" aria-label="Next month">→</button><button type="button" data-range-close aria-label="Close calendar">×</button></div></div><div class="range-calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="range-calendar-days">${days.map(date => { const value = localDate(date); const outside = date.getMonth() !== month.getMonth(); const inRange = rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd; const classes = [outside ? 'outside' : '', inRange ? 'in-range' : '', sameCalendarDay(date, rangeStart) ? 'range-start' : '', sameCalendarDay(date, rangeEnd) ? 'range-end' : '', sameCalendarDay(date, salonDate()) ? 'is-today' : ''].filter(Boolean).join(' '); return `<button type="button" data-range-date="${value}" class="${classes}" aria-label="${escapeHtml(formatCalendarValue(value))}">${date.getDate()}</button>`; }).join('')}</div><p class="range-calendar-help">${help}</p>`;
     element.querySelectorAll('[data-range-month]').forEach(button => button.onclick = () => { rangePicker.month.setMonth(rangePicker.month.getMonth() + Number(button.dataset.rangeMonth)); renderRangePicker(); });
     element.querySelector('[data-range-close]').onclick = closeRangePicker;
     element.querySelectorAll('[data-range-date]').forEach(button => button.onclick = () => selectRangeDate(button.dataset.rangeDate));
@@ -303,6 +322,10 @@
 
   function selectRangeDate(value) {
     if (!rangePicker) return;
+    if (rangePicker.mode === 'day' || rangePicker.mode === 'month') {
+      applyRangeSelection(value, value);
+      return;
+    }
     if (rangePicker.mode === 'week') {
       const start = weekStart(dateValue(value));
       const end = new Date(start);
@@ -937,6 +960,7 @@
       }
     });
   }
+  if ($('#admin-date-range-trigger')) $('#admin-date-range-trigger').onclick = event => openRangePicker({ anchor: event.currentTarget, startInput: $('#admin-date'), endInput: $('#admin-end-date'), mode: periodMode, context: 'calendar' });
   if ($('#prev-day')) $('#prev-day').onclick = () => shiftPeriod(-1);
   if ($('#next-day')) $('#next-day').onclick = () => shiftPeriod(1);
   if ($('#refresh-calendar')) $('#refresh-calendar').onclick = () => pollBookingsVersion(true);
