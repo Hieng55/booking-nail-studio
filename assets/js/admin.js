@@ -153,6 +153,7 @@
       const verification = await api('verify');
       if (!syncSalonClock(verification)) throw new Error('Unable to synchronize salon time.');
       updateSalonClock();
+      if ($('#closure-date')) $('#closure-date').min = localDate(salonDate());
       $('#login-screen').style.display = 'none';
       $('#admin-shell').classList.add('active');
       document.documentElement.classList.remove('admin-session-pending');
@@ -1027,7 +1028,6 @@
   $('#category-form')?.addEventListener('submit', saveCategory);
   $('#settings-form')?.addEventListener('submit', saveSettings);
   if ($('#add-special-closure')) $('#add-special-closure').onclick = addSpecialClosure;
-  if ($('#closure-date')) $('#closure-date').min = localDate(salonDate());
   if ($('#logo-file')) $('#logo-file').onchange = event => {
     const file = event.target.files[0];
     if (!file) return;
