@@ -1,8 +1,7 @@
-const CACHE_NAME = 'nail-studio-shell-v52';
+const CACHE_NAME = 'nail-studio-shell-v53';
 const APP_SHELL = [
   './', './index.html', './assets/css/style.css?v=43', './assets/js/app.js?v=46', './assets/js/morph-nav.js?v=34', './assets/vendor/sweetalert2/sweetalert2.min.css?v=34', './assets/vendor/sweetalert2/sweetalert2.all.min.js?v=34',
-  './manifest.webmanifest', './assets/icons/app-icon.svg', './assets/icons/app-icon-192.png', './assets/icons/app-icon-512.png', './assets/images/nail-studio-logo.png', './assets/images/ivory-gold-floral-background.png',
-  './assets/icons/app-icon-maskable.svg', './assets/icons/app-icon-192.svg'
+  './manifest.webmanifest?v=2', './assets/icons/favicon-32.png', './assets/icons/nail-studio-icon-192.png', './assets/icons/nail-studio-icon-512.png', './assets/icons/nail-studio-icon-maskable-512.png', './assets/images/nail-studio-logo.png', './assets/images/ivory-gold-floral-background.png'
 ];
 
 self.addEventListener('install', event => {
