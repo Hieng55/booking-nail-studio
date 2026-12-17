@@ -133,3 +133,13 @@ button,input,select,textarea,option{font-family:Jost,sans-serif}.status-select,#
 html.admin-session-pending .login-screen{display:none}html.admin-session-pending .admin-shell{display:grid;grid-template-columns:230px 1fr}
 @media(max-width:850px){html.admin-session-pending .admin-shell{grid-template-columns:1fr}}
 @media(max-width:600px){html.admin-session-pending .admin-shell{display:block;width:100%;min-height:100dvh}}
+
+/* Prevent iOS focus zoom and keep mobile controls inside the viewport. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,input,select,textarea,summary,label,[role="button"]{touch-action:manipulation}
+@media(max-width:600px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea{max-width:100%;font-size:16px!important}
+  main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  dialog{width:calc(100% - 20px);max-height:calc(100dvh - 20px);overscroll-behavior:contain}
+  .date-range-popover{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain}
+}
